@@ -1,0 +1,1228 @@
+{% extends "tutorias/base.html" %}
+
+{% block title %}Expediente académico | Tutorías ITCJ{% endblock %}
+
+{% block content %}
+
+<section class="welcome-row">
+    <div>
+        <p class="eyebrow">SEGUIMIENTO ACADÉMICO</p>
+        <h1>Expediente del alumno</h1>
+        <p class="page-description">
+            Consulta el historial académico y los periodos anteriores
+            del estudiante.
+        </p>
+    </div>
+    <a href="/tutorias/alumnos"
+       style="color:#174ea6;font-weight:700;text-decoration:none">
+        ← Volver a alumnos
+    </a>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <p class="eyebrow">DATOS GENERALES</p>
+            <h2>
+                {{ alumno.first_name or "" }}
+                {{ alumno.last_name or "" }}
+                {{ alumno.middle_name or "" }}
+            </h2>
+            <p>
+                Número de control:
+                <strong>{{ alumno.control_number or "No disponible" }}</strong>
+            </p>
+        </div>
+    </div>
+
+    <div style="margin-top:18px">
+        <strong>Grupos y periodos registrados</strong>
+
+        {% if grupos %}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+            {% for grupo in grupos %}
+            <div style="background:#eef4ff;border-radius:12px;
+                        padding:12px 16px">
+                <strong style="color:#174ea6">
+                    {{ grupo.group_code }}
+                </strong>
+                <div style="font-size:13px;margin-top:4px">
+                    {{ grupo.period_name }}
+                </div>
+                <small>{{ grupo.group_name }}</small>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p>No hay grupos registrados.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="metrics-grid">
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Registros académicos</span>
+            <span class="metric-icon icon-blue">M</span>
+        </div>
+        <strong class="metric-value">{{ total_registros }}</strong>
+        <span class="metric-footnote">Materias registradas por periodo</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Aprobadas</span>
+            <span class="metric-icon icon-blue">?</span>
+        </div>
+        <strong class="metric-value">{{ total_aprobadas }}</strong>
+        <span class="metric-footnote">Registros con resultado aprobado</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Reprobadas</span>
+            <span class="metric-icon icon-purple">!</span>
+        </div>
+        <strong class="metric-value">{{ total_reprobadas }}</strong>
+        <span class="metric-footnote">Incluye intentos anteriores</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Recursaciones</span>
+            <span class="metric-icon icon-purple">R</span>
+        </div>
+        <strong class="metric-value">{{ total_recursaciones }}</strong>
+        <span class="metric-footnote">Registros de recursación</span>
+    </article>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Historial académico</h2>
+            <p>Materias y calificaciones registradas del estudiante.</p>
+        </div>
+    </div>
+
+
+    {% if can_create_history and capture_periods and csrf_history_token %}
+    <div id="panelCapturaHistorial"
+         style="margin-top:20px;padding:22px;border:1px solid #dce6f4;
+                border-radius:14px;background:#f8fbff">
+
+        <h3 style="margin:0 0 8px;color:#153d70">
+            Registrar materia manualmente
+        </h3>
+
+        <p style="margin:0 0 20px;color:#53657d">
+            Captura informaci?n acad?mica ?nicamente
+            en los periodos que tienes autorizados.
+        </p>
+
+        <form id="formularioHistorialManual"
+              data-student-id="{{ alumno_id }}"
+              data-recovery-session-id="{{ recovery_session_id or '' }}"
+              autocomplete="off">
+
+            <input type="hidden"
+                   id="csrfHistorialManual"
+                   value="{{ csrf_history_token }}">
+
+            <div style="display:grid;
+                        grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+                        gap:16px">
+
+                <label>
+                    <span>Periodo acad?mico *</span>
+                    <select name="periodo_id"
+                            id="capturaPeriodo"
+                            required
+                            style="display:block;width:100%;padding:11px;
+                                   margin-top:6px;border:1px solid #dce4ef;
+                                   border-radius:9px">
+                        <option value="">Selecciona un periodo</option>
+                        {% for periodo in capture_periods %}
+                        <option value="{{ periodo.id }}">
+                            {{ periodo.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    <span>Clave de materia</span>
+                    <input name="subject_code"
+                           maxlength="40"
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Nombre de la materia *</span>
+                    <input name="subject_name"
+                           maxlength="200"
+                           required
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Calificaci?n</span>
+                    <input name="grade"
+                           type="number"
+                           min="0"
+                           max="100"
+                           step="0.01"
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Resultado</span>
+                    <select name="result"
+                            style="display:block;width:100%;padding:11px;
+                                   margin-top:6px;border:1px solid #dce4ef;
+                                   border-radius:9px">
+                        <option value="">Sin especificar</option>
+                        <option value="APROBADA">Aprobada</option>
+                        <option value="REPROBADA">Reprobada</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span>Tipo de evaluaci?n</span>
+                    <select name="evaluation_type"
+                            style="display:block;width:100%;padding:11px;
+                                   margin-top:6px;border:1px solid #dce4ef;
+                                   border-radius:9px">
+                        <option value="">Sin especificar</option>
+                        <option value="ORDINARIO">Ordinario</option>
+                        <option value="RECURSACION">Recursaci?n</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span>N?mero de intento</span>
+                    <input name="attempt_number"
+                           type="number"
+                           min="1"
+                           step="1"
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Observaciones</span>
+                    <textarea name="notes"
+                              rows="2"
+                              style="display:block;width:100%;padding:11px;
+                                     margin-top:6px;border:1px solid #dce4ef;
+                                     border-radius:9px"></textarea>
+                </label>
+            </div>
+
+            <p style="margin-top:18px;color:#64748b;font-size:13px">
+                * Campos obligatorios.
+                El guardado se habilitar? despu?s
+                de completar las pruebas de seguridad.
+            </p>
+
+            <button type="button"
+                    id="guardarHistorialManual"
+                    disabled
+                    style="margin-top:10px;padding:12px 20px;
+                           border:0;border-radius:9px;
+                           background:#94a3b8;color:white;
+                           cursor:not-allowed">
+                Guardar materia (pr?ximamente)
+            </button>
+
+            <button type="button"
+                    id="consultarRecuperacionHistorial"
+                    disabled
+                    style="margin:10px 0 0 10px;padding:12px 20px;
+                           border:1px solid #2563eb;border-radius:9px;
+                           background:#ffffff;color:#1d4ed8;
+                           cursor:not-allowed">
+                Consultar estado de captura pendiente
+            </button>
+
+            <p id="mensajeCapturaHistorial"
+               role="status"
+               aria-live="polite"></p>
+
+        </form>
+    </div>
+    {% endif %}
+
+    {% if historial %}
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
+        <select id="filtroPeriodo"
+                aria-label="Filtrar periodo académico"
+                style="padding:11px;border:1px solid #dce4ef;
+                       border-radius:10px;min-width:210px">
+            <option value="">Todos los periodos</option>
+            {% for registro in historial %}
+                {% if registro.period_id not in
+                      historial[:loop.index0] | map(attribute='period_id') | list %}
+                <option value="{{ registro.period_id }}">
+                    {{ registro.period_name }}
+                </option>
+                {% endif %}
+            {% endfor %}
+        </select>
+
+        <input id="buscarMateria"
+               type="search"
+               placeholder="Buscar materia o clave..."
+               aria-label="Buscar materia"
+               style="padding:11px;border:1px solid #dce4ef;
+                      border-radius:10px;flex:1;min-width:200px">
+    </div>
+
+    <div style="overflow-x:auto;margin-top:20px">
+        <table id="tablaHistorial"
+               style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th style="text-align:left;padding:12px">Periodo</th>
+                    <th style="text-align:left;padding:12px">Clave</th>
+                    <th style="text-align:left;padding:12px">Materia</th>
+                    <th style="text-align:left;padding:12px">Calificación</th>
+                    <th style="text-align:left;padding:12px">Resultado</th>
+                    <th style="text-align:left;padding:12px">Evaluación</th>
+                    <th style="text-align:left;padding:12px">Intento</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for registro in historial %}
+                <tr data-periodo="{{ registro.period_id }}"
+                    style="border-top:1px solid #e6ebf2">
+                    <td style="padding:12px">
+                        {{ registro.period_name }}
+                    </td>
+                    <td style="padding:12px">
+                        {{ registro.subject_code or "?" }}
+                    </td>
+                    <td style="padding:12px">
+                        <strong>{{ registro.subject_name }}</strong>
+                    </td>
+                    <td style="padding:12px">
+                        {% if registro.grade is not none %}
+                            {{ registro.grade }}
+                        {% else %}
+                            ?
+                        {% endif %}
+                    </td>
+                    <td style="padding:12px">
+                        {% if registro.result == "APROBADA" %}
+                        <span style="color:#16803c;font-weight:700">
+                            Aprobada
+                        </span>
+                        {% elif registro.result == "REPROBADA" %}
+                        <span style="color:#c0392b;font-weight:700">
+                            Reprobada
+                        </span>
+                        {% else %}
+                            {{ registro.result or "Pendiente" }}
+                        {% endif %}
+                    </td>
+                    <td style="padding:12px">
+                        {{ registro.evaluation_type or "?" }}
+                    </td>
+                    <td style="padding:12px">
+                        {{ registro.attempt_number or "?" }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p id="sinResultadosHistorial"
+           style="display:none;margin-top:18px">
+            No se encontraron materias con esos filtros.
+        </p>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <strong>Sin historial disponible</strong>
+        <p>Este alumno todav?a no tiene registros académicos.</p>
+    </div>
+    {% endif %}
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const periodo = document.getElementById("filtroPeriodo");
+    const buscador = document.getElementById("buscarMateria");
+    const tabla = document.getElementById("tablaHistorial");
+    const aviso = document.getElementById("sinResultadosHistorial");
+
+    if (!tabla || !periodo || !buscador) return;
+
+    function filtrar() {
+        const periodoSeleccionado = periodo.value;
+        const termino = buscador.value.trim().toLocaleLowerCase("es");
+        let visibles = 0;
+
+        tabla.querySelectorAll("tbody tr").forEach(function (fila) {
+            const coincidePeriodo = !periodoSeleccionado ||
+                fila.dataset.periodo === periodoSeleccionado;
+
+            const coincideBusqueda = fila.textContent
+                .toLocaleLowerCase("es")
+                .includes(termino);
+
+            const mostrar = coincidePeriodo && coincideBusqueda;
+            fila.style.display = mostrar ? "" : "none";
+
+            if (mostrar) visibles++;
+        });
+
+        if (aviso) {
+            aviso.style.display = visibles === 0 ? "block" : "none";
+        }
+    }
+
+    periodo.addEventListener("change", filtrar);
+    buscador.addEventListener("input", filtrar);
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    "use strict";
+
+    function prepararCapturaHistorial() {
+        const formulario = document.getElementById(
+            "formularioHistorialManual"
+        );
+
+        if (!formulario) {
+            return;
+        }
+
+        const boton = document.getElementById(
+            "guardarHistorialManual"
+        );
+
+        const mensaje = document.getElementById(
+            "mensajeCapturaHistorial"
+        );
+
+        const csrf = document.getElementById(
+            "csrfHistorialManual"
+        );
+
+        const botonRecuperacion = document.getElementById(
+            "consultarRecuperacionHistorial"
+        );
+
+        if (!boton || !mensaje || !csrf || !botonRecuperacion) {
+            return;
+        }
+
+        const studentId = Number(
+            formulario.dataset.studentId
+        );
+
+        const periodosPermitidos = new Set(
+            Array.from(
+                formulario.querySelectorAll(
+                    '[name="periodo_id"] option[value]'
+                )
+            )
+            .map(function (opcion) {
+                return Number(opcion.value);
+            })
+            .filter(function (valor) {
+                return Number.isSafeInteger(valor) && valor > 0;
+            })
+        );
+
+        let enviando = false;
+        let consultandoRecuperacion = false;
+
+        // Se conserva la clave mientras el contenido
+        // de la solicitud sea exactamente el mismo.
+        let solicitudPendiente = null;
+        let resultadoIncierto = false;
+
+        // Metadatos de recuperacion, sin informacion academica.
+        // Estas funciones aun no estan conectadas al envio HTTP.
+        const CLAVE_RECUPERACION_HISTORIAL =
+            "itcj2:tutorias:historial:pendiente:v1";
+
+        const DURACION_RECUPERACION_SEGUNDOS = 3600;
+
+        function guardarPendienteRecuperacion(clave, periodoId) {
+            const sesion = formulario.dataset.recoverySessionId;
+
+            if (!/^[0-9a-f]{64}$/.test(sesion || "")) {
+                throw new Error(
+                    "Esta sesion no permite recuperar capturas. "
+                    + "Actualiza la pagina e inicia sesion nuevamente."
+                );
+            }
+
+            if (
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+                    .test(clave || "")
+            ) {
+                throw new Error(
+                    "La clave de la solicitud no es valida."
+                );
+            }
+
+            if (
+                !Number.isSafeInteger(periodoId)
+                || periodoId <= 0
+                || !periodosPermitidos.has(periodoId)
+            ) {
+                throw new Error(
+                    "El periodo de recuperacion no es valido."
+                );
+            }
+
+            const registro = {
+                version: 2,
+                session_id: sesion,
+                student_id: studentId,
+                periodo_id: periodoId,
+                request_key: clave,
+                created_at: Math.floor(Date.now() / 1000),
+                status: "uncertain"
+            };
+
+            // Si el navegador bloquea el almacenamiento,
+            // la excepcion debe propagarse al llamador.
+            window.sessionStorage.setItem(
+                CLAVE_RECUPERACION_HISTORIAL,
+                JSON.stringify(registro)
+            );
+
+            return registro;
+        }
+
+        function leerPendienteRecuperacion() {
+            const texto = window.sessionStorage.getItem(
+                CLAVE_RECUPERACION_HISTORIAL
+            );
+
+            if (texto === null) {
+                return {estado: "none", registro: null};
+            }
+
+            let registro;
+
+            try {
+                registro = JSON.parse(texto);
+            } catch (error) {
+                return {estado: "invalid", registro: null};
+            }
+
+            if (
+                !registro
+                || typeof registro !== "object"
+                || Array.isArray(registro)
+                || registro.version !== 2
+                || registro.status !== "uncertain"
+                || !/^[0-9a-f]{64}$/.test(
+                    registro.session_id || ""
+                )
+                || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+                    .test(registro.request_key || "")
+                || !Number.isSafeInteger(registro.student_id)
+                || registro.student_id <= 0
+                || !Number.isSafeInteger(registro.periodo_id)
+                || registro.periodo_id <= 0
+                || !Number.isSafeInteger(registro.created_at)
+                || registro.created_at <= 0
+                || Object.keys(registro).sort().join(",")
+                    !== [
+                        "created_at",
+                        "periodo_id",
+                        "request_key",
+                        "session_id",
+                        "status",
+                        "student_id",
+                        "version"
+                    ].join(",")
+            ) {
+                return {estado: "invalid", registro: null};
+            }
+
+            const sesion = formulario.dataset.recoverySessionId;
+
+            if (registro.session_id !== sesion) {
+                return {estado: "other_session", registro: null};
+            }
+
+            if (registro.student_id !== studentId) {
+                return {estado: "other_student", registro: null};
+            }
+
+            const ahora = Math.floor(Date.now() / 1000);
+
+            if (registro.created_at > ahora) {
+                return {estado: "invalid", registro: null};
+            }
+
+            if (
+                ahora - registro.created_at
+                > DURACION_RECUPERACION_SEGUNDOS
+            ) {
+                return {estado: "expired", registro: registro};
+            }
+
+            return {estado: "uncertain", registro: registro};
+        }
+
+        function eliminarPendienteRecuperacion() {
+            window.sessionStorage.removeItem(
+                CLAVE_RECUPERACION_HISTORIAL
+            );
+        }
+
+
+        function prepararSolicitudIdempotente(datos) {
+            const contenido = JSON.stringify(datos);
+
+            if (
+                resultadoIncierto
+                && solicitudPendiente
+                && solicitudPendiente.contenido !== contenido
+            ) {
+                throw new Error(
+                    "La captura anterior no pudo confirmarse. "
+                    + "Verifica primero el expediente antes "
+                    + "de modificar la materia o intentar "
+                    + "registrar otra."
+                );
+            }
+
+            if (
+                solicitudPendiente
+                && solicitudPendiente.contenido === contenido
+            ) {
+                return {
+                    ...datos,
+                    manual_request_key:
+                        solicitudPendiente.clave
+                };
+            }
+
+            if (
+                !window.crypto
+                || typeof window.crypto.randomUUID
+                    !== "function"
+            ) {
+                throw new Error(
+                    "El navegador no permite generar "
+                    + "una clave segura de captura."
+                );
+            }
+
+            const clave = window.crypto.randomUUID();
+
+            solicitudPendiente = {
+                contenido: contenido,
+                clave: clave
+            };
+
+            return {
+                ...datos,
+                manual_request_key: clave
+            };
+        }
+
+        function mostrarMensaje(texto, error) {
+            mensaje.textContent = texto;
+            mensaje.style.color = error
+                ? "#b42318"
+                : "#16803c";
+        }
+
+        function valorCampo(nombre) {
+            const campo = formulario.elements.namedItem(nombre);
+
+            if (!campo) {
+                return "";
+            }
+
+            return String(campo.value || "").trim();
+        }
+
+        function numeroOpcional(nombre) {
+            const valor = valorCampo(nombre);
+
+            if (valor === "") {
+                return null;
+            }
+
+            const numero = Number(valor);
+
+            if (!Number.isFinite(numero)) {
+                throw new Error(
+                    "El campo " + nombre + " debe ser numerico."
+                );
+            }
+
+            return numero;
+        }
+
+        function prepararDatos() {
+            if (!formulario.reportValidity()) {
+                throw new Error(
+                    "Revisa los campos obligatorios del formulario."
+                );
+            }
+
+            if (
+                !Number.isSafeInteger(studentId)
+                || studentId <= 0
+            ) {
+                throw new Error(
+                    "No fue posible identificar al alumno."
+                );
+            }
+
+            const periodoId = Number(
+                valorCampo("periodo_id")
+            );
+
+            if (
+                !Number.isSafeInteger(periodoId)
+                || !periodosPermitidos.has(periodoId)
+            ) {
+                throw new Error(
+                    "Selecciona un periodo academico autorizado."
+                );
+            }
+
+            const nombre = valorCampo("subject_name");
+            const clave = valorCampo("subject_code");
+            const notas = valorCampo("notes");
+
+            if (!nombre || nombre.length > 200) {
+                throw new Error(
+                    "El nombre de la materia es obligatorio."
+                );
+            }
+
+            if (clave.length > 40) {
+                throw new Error(
+                    "La clave de la materia supera 40 caracteres."
+                );
+            }
+
+            const calificacion = numeroOpcional("grade");
+
+            if (
+                calificacion !== null
+                && (
+                    calificacion < 0
+                    || calificacion > 100
+                    || !/^\d+(?:\.\d{1,2})?$/.test(
+                        valorCampo("grade")
+                    )
+                )
+            ) {
+                throw new Error(
+                    "La calificacion debe estar entre 0 y 100 "
+                    + "y tener maximo dos decimales."
+                );
+            }
+
+            const intento = numeroOpcional(
+                "attempt_number"
+            );
+
+            if (
+                intento !== null
+                && (
+                    !Number.isSafeInteger(intento)
+                    || intento < 1
+                )
+            ) {
+                throw new Error(
+                    "El numero de intento debe ser "
+                    + "un entero mayor o igual a 1."
+                );
+            }
+
+            const resultado = valorCampo("result");
+            const evaluacion = valorCampo(
+                "evaluation_type"
+            );
+
+            if (
+                resultado
+                && !["APROBADA", "REPROBADA"].includes(
+                    resultado
+                )
+            ) {
+                throw new Error(
+                    "Resultado academico no permitido."
+                );
+            }
+
+            if (
+                evaluacion
+                && !["ORDINARIO", "RECURSACION"].includes(
+                    evaluacion
+                )
+            ) {
+                throw new Error(
+                    "Tipo de evaluacion no permitido."
+                );
+            }
+
+            return {
+                student_id: studentId,
+                periodo_id: periodoId,
+                datos: {
+                    subject_code: clave || null,
+                    subject_name: nombre,
+                    grade: calificacion,
+                    result: resultado || null,
+                    evaluation_type: evaluacion || null,
+                    attempt_number: intento,
+                    notes: notas || null
+                }
+            };
+        }
+
+
+
+
+        function advertirPendienteAlAbrir() {
+            let pendiente;
+
+            try {
+                pendiente = leerPendienteRecuperacion();
+            } catch (error) {
+                mostrarMensaje(
+                    "No se pudo comprobar el estado de "
+                    + "recuperacion del navegador. "
+                    + "No intentes registrar otra materia "
+                    + "hasta verificar el expediente.",
+                    true
+                );
+                return;
+            }
+
+            if (pendiente.estado === "none") {
+                return;
+            }
+
+            if (pendiente.estado === "uncertain") {
+                mostrarMensaje(
+                    "Hay una captura anterior cuyo resultado "
+                    + "no pudo confirmarse. Verifica el "
+                    + "expediente antes de intentar registrar "
+                    + "otra materia.",
+                    true
+                );
+                return;
+            }
+
+            mostrarMensaje(
+                "Existe un registro de recuperacion que "
+                + "no corresponde a esta sesion o alumno, "
+                + "esta vencido o no es valido. "
+                + "No se enviara otra materia hasta "
+                + "revisar esta situacion.",
+                true
+            );
+        }
+
+        function actualizarBotonRecuperacion() {
+            let pendiente;
+
+            try {
+                pendiente = leerPendienteRecuperacion();
+            } catch (error) {
+                botonRecuperacion.disabled = true;
+                botonRecuperacion.style.cursor = "not-allowed";
+                return;
+            }
+
+            const disponible = (
+                pendiente.estado === "uncertain"
+                && pendiente.registro
+                && periodosPermitidos.has(
+                    pendiente.registro.periodo_id
+                )
+                && Boolean(csrf.value)
+                && !consultandoRecuperacion
+                && !enviando
+            );
+
+            botonRecuperacion.disabled = !disponible;
+            botonRecuperacion.style.cursor = disponible
+                ? "pointer"
+                : "not-allowed";
+        }
+
+        async function consultarRecuperacionManual() {
+            if (consultandoRecuperacion || enviando) {
+                return;
+            }
+
+            let pendiente;
+
+            try {
+                pendiente = leerPendienteRecuperacion();
+            } catch (error) {
+                mostrarMensaje(
+                    "No fue posible leer la solicitud pendiente. "
+                    + "Conserva el registro y revisa el expediente.",
+                    true
+                );
+                actualizarBotonRecuperacion();
+                return;
+            }
+
+            if (
+                pendiente.estado !== "uncertain"
+                || !pendiente.registro
+                || !periodosPermitidos.has(
+                    pendiente.registro.periodo_id
+                )
+                || !csrf.value
+            ) {
+                mostrarMensaje(
+                    "No hay una solicitud valida para consultar "
+                    + "en esta sesion y periodo autorizado.",
+                    true
+                );
+                actualizarBotonRecuperacion();
+                return;
+            }
+
+            const registro = pendiente.registro;
+
+            consultandoRecuperacion = true;
+            actualizarBotonRecuperacion();
+
+            mostrarMensaje(
+                "Consultando el estado de la captura pendiente...",
+                false
+            );
+
+            try {
+                const parametros = new URLSearchParams({
+                    student_id: String(registro.student_id),
+                    periodo_id: String(registro.periodo_id),
+                    manual_request_key: registro.request_key
+                });
+
+                const respuesta = await fetch(
+                    "/api/tutorias/v2/historial/recuperacion?"
+                    + parametros.toString(),
+                    {
+                        method: "GET",
+                        credentials: "same-origin",
+                        cache: "no-store",
+                        headers: {
+                            "X-Tutorias-CSRF": csrf.value
+                        }
+                    }
+                );
+
+                if (!respuesta.ok) {
+                    throw new Error(
+                        "No se pudo confirmar la captura con "
+                        + "el servidor. La solicitud se conserva."
+                    );
+                }
+
+                const contenido = await respuesta.json();
+
+                if (
+                    !contenido
+                    || typeof contenido !== "object"
+                    || Array.isArray(contenido)
+                    || !["confirmed", "not_found"].includes(
+                        contenido.status
+                    )
+                ) {
+                    throw new Error(
+                        "El servidor devolvio una respuesta "
+                        + "inesperada. La solicitud se conserva."
+                    );
+                }
+
+                if (contenido.status === "not_found") {
+                    mostrarMensaje(
+                        "El servidor no confirmo esta captura. "
+                        + "La solicitud pendiente se conserva; "
+                        + "revisa el expediente antes de continuar.",
+                        true
+                    );
+                    return;
+                }
+
+                // Comprobar nuevamente la identidad de la
+                // solicitud antes de limpiar sessionStorage.
+                confirmarYLimpiarRecuperacion(
+                    registro.request_key,
+                    registro.periodo_id
+                );
+
+                solicitudPendiente = null;
+                resultadoIncierto = false;
+
+                mostrarMensaje(
+                    "El servidor confirmo la captura anterior. "
+                    + "Actualiza el expediente para visualizarla.",
+                    false
+                );
+
+            } catch (error) {
+                mostrarMensaje(
+                    error.message
+                    || "No se pudo verificar la captura pendiente.",
+                    true
+                );
+
+            } finally {
+                consultandoRecuperacion = false;
+                actualizarBotonRecuperacion();
+
+                // El guardado permanece bloqueado.
+                boton.disabled = true;
+            }
+        }
+
+        function confirmarYLimpiarRecuperacion(claveConfirmada, periodoConfirmado) {
+            // Solo limpiar la solicitud que realmente
+            // corresponde a la confirmacion recibida.
+            const pendiente = leerPendienteRecuperacion();
+
+            if (
+                pendiente.estado !== "uncertain"
+                || !pendiente.registro
+                || pendiente.registro.request_key
+                    !== claveConfirmada
+                || pendiente.registro.periodo_id
+                    !== periodoConfirmado
+            ) {
+                throw new Error(
+                    "La confirmacion no coincide con "
+                    + "la solicitud pendiente. "
+                    + "Se conserva el registro para revision."
+                );
+            }
+
+            // No borrar si la sesion o el alumno
+            // dejaron de coincidir.
+            if (
+                pendiente.registro.session_id
+                    !== formulario.dataset.recoverySessionId
+                || pendiente.registro.student_id
+                    !== studentId
+            ) {
+                throw new Error(
+                    "La sesion o el alumno no coinciden. "
+                    + "Se conserva el registro pendiente."
+                );
+            }
+
+            eliminarPendienteRecuperacion();
+        }
+
+        function asegurarRecuperacionAntesDeEnviar(datos) {
+            // Una solicitud anterior no debe sobrescribirse.
+            const existente = leerPendienteRecuperacion();
+
+            if (existente.estado !== "none") {
+                throw new Error(
+                    "Existe una captura anterior pendiente "
+                    + "de verificacion o un registro de "
+                    + "recuperacion que requiere revision. "
+                    + "No se enviara otra materia."
+                );
+            }
+
+            // Guardar ANTES de iniciar cualquier HTTP.
+            guardarPendienteRecuperacion(
+                datos.manual_request_key,
+                datos.periodo_id
+            );
+
+            // Confirmar que el navegador realmente guardo
+            // la misma clave de la solicitud.
+            const comprobacion = leerPendienteRecuperacion();
+
+            if (
+                comprobacion.estado !== "uncertain"
+                || !comprobacion.registro
+                || comprobacion.registro.request_key
+                    !== datos.manual_request_key
+                || comprobacion.registro.periodo_id
+                    !== datos.periodo_id
+            ) {
+                throw new Error(
+                    "No se pudo verificar la proteccion "
+                    + "de recuperacion. No se enviara "
+                    + "la materia."
+                );
+            }
+        }
+
+        async function enviarCaptura() {
+            if (enviando || boton.disabled) {
+                return;
+            }
+
+            let datos;
+
+            try {
+                datos = prepararSolicitudIdempotente(
+                    prepararDatos()
+                );
+            } catch (error) {
+                mostrarMensaje(error.message, true);
+                return;
+            }
+
+            if (!csrf.value) {
+                mostrarMensaje(
+                    "Falta el token de seguridad. "
+                    + "Actualiza la pagina.",
+                    true
+                );
+                return;
+            }
+
+            enviando = true;
+            boton.disabled = true;
+
+            mostrarMensaje(
+                "Guardando materia...",
+                false
+            );
+
+            try {
+                asegurarRecuperacionAntesDeEnviar(datos);
+
+                // Hasta confirmar HTTP 201, el resultado
+                // del intento se considera incierto.
+                resultadoIncierto = true;
+
+                const respuesta = await fetch(
+                    "/api/tutorias/v2/historial",
+                    {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-Tutorias-CSRF": csrf.value
+                        },
+                        body: JSON.stringify(datos)
+                    }
+                );
+
+                const contenido = await respuesta.json()
+                    .catch(function () {
+                        return {};
+                    });
+
+                if (!respuesta.ok) {
+                    let detalle = contenido.detail
+                        || contenido.error
+                        || "No fue posible guardar la materia.";
+
+                    if (Array.isArray(detalle)) {
+                        detalle = detalle.map(function (item) {
+                            return item.msg || "Dato invalido";
+                        }).join("; ");
+                    }
+
+                    throw new Error(String(detalle));
+                }
+
+                if (
+                    respuesta.status !== 201
+                    || contenido.source !== "manual"
+                    || contenido.student_id !== datos.student_id
+                    || contenido.periodo_id !== datos.periodo_id
+                ) {
+                    throw new Error(
+                        "La respuesta del servidor no pudo "
+                        + "confirmarse. Verifica el expediente "
+                        + "antes de intentar guardar otra vez."
+                    );
+                }
+
+                // La respuesta HTTP 201 ya fue validada.
+                // Solo limpiar el registro de esta solicitud.
+                confirmarYLimpiarRecuperacion(
+                    datos.manual_request_key,
+                    datos.periodo_id
+                );
+
+                mostrarMensaje(
+                    "Materia registrada correctamente. "
+                    + "Actualiza el expediente para verla.",
+                    false
+                );
+
+                formulario.reset();
+                solicitudPendiente = null;
+                resultadoIncierto = false;
+
+            } catch (error) {
+                mostrarMensaje(
+                    error.message
+                    || "Ocurrio un error al guardar.",
+                    true
+                );
+
+            } finally {
+                enviando = false;
+
+                // El guardado permanece bloqueado
+                // hasta completar las pruebas.
+                boton.disabled = true;
+            }
+        }
+
+        boton.addEventListener(
+            "click",
+            enviarCaptura
+        );
+
+        botonRecuperacion.addEventListener(
+            "click",
+            consultarRecuperacionManual
+        );
+
+        formulario.addEventListener(
+            "submit",
+            function (evento) {
+                evento.preventDefault();
+            }
+        );
+
+        // Activacion pendiente de pruebas.
+        boton.disabled = true;
+        advertirPendienteAlAbrir();
+        actualizarBotonRecuperacion();
+    }
+
+    prepararCapturaHistorial();
+});
+</script>
+
+
+{% endblock %}

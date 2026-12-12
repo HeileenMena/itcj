@@ -1,0 +1,482 @@
+
+{% extends "tutorias/base.html" %}
+
+{% block title %}Historial académico | Tutorías ITCJ{% endblock %}
+
+{% block content %}
+
+<section class="welcome-row">
+    <div>
+        <p class="eyebrow">SEGUIMIENTO ACADÉMICO</p>
+        <h1>Historial académico</h1>
+        <p class="page-description">
+            Consulta el rendimiento académico de tus alumnos,
+            identifica reprobaciones y revisa recursamientos.
+        </p>
+    </div>
+</section>
+
+<section class="selected-period-card">
+    <div class="selected-period-copy">
+        <span>PERIODO ACADÉMICO</span>
+        <strong>
+            {{ selected_period_name or "Sin periodo disponible" }}
+        </strong>
+        <small>Seguimiento académico por semestre</small>
+    </div>
+
+    <form method="get" action="/tutorias/historial">
+        <label for="periodo_id">Seleccionar semestre</label>
+        <select id="periodo_id"
+                name="periodo_id"
+                onchange="this.form.submit()">
+            {% for periodo in academic_periods %}
+            <option value="{{ periodo.id }}"
+                {% if periodo.id|string == selected_period_id|string %}
+                selected
+                {% endif %}>
+                {{ periodo.name }}
+            </option>
+            {% endfor %}
+        </select>
+        <noscript>
+            <button type="submit">Consultar</button>
+        </noscript>
+    </form>
+</section>
+
+<section class="metrics-grid">
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Alumnos</span>
+            <span class="metric-icon icon-blue">A</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_alumnos }}
+        </strong>
+        <span class="metric-footnote">
+            En la selección actual
+        </span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Aprobaciones</span>
+            <span class="metric-icon icon-blue">✓</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_aprobadas }}
+        </strong>
+        <span class="metric-footnote">
+            Registros académicos aprobados
+        </span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Reprobaciones</span>
+            <span class="metric-icon icon-purple">!</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_reprobadas }}
+        </strong>
+        <span class="metric-footnote">
+            Registros históricos reprobados
+        </span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Recursamientos</span>
+            <span class="metric-icon icon-purple">R</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_recursaciones }}
+        </strong>
+        <span class="metric-footnote">
+            Registros de recursación
+        </span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Materias en curso</span>
+            <span class="metric-icon icon-blue">C</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_en_curso }}
+        </strong>
+        <span class="metric-footnote">
+            Sin calificación en el periodo
+        </span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">
+                Alumnos con reprobaciones
+            </span>
+            <span class="metric-icon icon-purple">!</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.alumnos_con_reprobadas }}
+        </strong>
+        <span class="metric-footnote">
+            Al menos una reprobación histórica
+        </span>
+    </article>
+
+</section>
+
+<section class="content-card">
+
+    <div class="card-heading">
+        <div>
+            <h2>Seguimiento académico por alumno</h2>
+            <p>
+                Filtra por grupo, busca estudiantes y consulta
+                sus antecedentes académicos.
+            </p>
+        </div>
+    </div>
+
+    <form method="get"
+          action="/tutorias/historial"
+          style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
+
+        {% if selected_period_id is not none %}
+        <input type="hidden"
+               name="periodo_id"
+               value="{{ selected_period_id }}">
+        {% endif %}
+
+        <select name="grupo_id"
+                aria-label="Filtrar por grupo"
+                onchange="this.form.submit()"
+                style="padding:11px;border:1px solid #dce4ef;
+                       border-radius:10px;min-width:190px">
+
+            <option value="">Todos mis grupos</option>
+
+            {% for grupo in grupos %}
+            <option value="{{ grupo.group_id }}"
+                {% if selected_group_id is not none
+                   and grupo.group_id|string == selected_group_id|string %}
+                selected
+                {% endif %}>
+                {{ grupo.group_code }} - {{ grupo.group_name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <select id="filtroSeguimiento"
+                aria-label="Filtrar por seguimiento"
+                style="padding:11px;border:1px solid #dce4ef;
+                       border-radius:10px;min-width:170px">
+            <option value="">Todos los seguimientos</option>
+            <option value="Regular">Regular</option>
+            <option value="Atención">Atención</option>
+            <option value="Prioritario">Prioritario</option>
+        </select>
+
+        <input id="buscarHistorial"
+               type="search"
+               placeholder="Buscar alumno o número de control..."
+               aria-label="Buscar alumnos"
+               style="padding:11px;border:1px solid #dce4ef;
+                      border-radius:10px;flex:1;min-width:220px">
+    </form>
+
+    {% if alumnos %}
+
+    <div style="overflow-x:auto;margin-top:20px">
+
+        <table id="tablaHistorial"
+               style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th style="text-align:left;padding:12px">
+                        No. control
+                    </th>
+                    <th style="text-align:left;padding:12px">
+                        Alumno
+                    </th>
+                    <th style="text-align:left;padding:12px">
+                        Grupo
+                    </th>
+                    <th style="text-align:center;padding:12px">
+                        Aprobadas
+                    </th>
+                    <th style="text-align:center;padding:12px">
+                        Reprobadas
+                    </th>
+                    <th style="text-align:center;padding:12px">
+                        Recursamientos
+                    </th>
+                    <th style="text-align:center;padding:12px">
+                        En curso
+                    </th>
+                    <th style="text-align:left;padding:12px">
+                        Seguimiento
+                    </th>
+                    <th style="text-align:left;padding:12px">
+                        Acciones
+                    </th>
+                    <th style="text-align:center;padding:12px">
+                        Pendientes
+                    </th>
+                    <th style="text-align:center;padding:12px">
+                        Regularizadas
+                    </th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for alumno in alumnos %}
+                <tr data-seguimiento="{{ alumno.seguimiento }}"
+                    style="border-top:1px solid #e6ebf2">
+
+                    <td style="padding:14px">
+                        {{ alumno.control_number or "Sin número" }}
+                    </td>
+
+                    <td style="padding:14px">
+                        <strong>
+                            {{ alumno.last_name or "" }}
+                            {{ alumno.middle_name or "" }}
+                            {{ alumno.first_name or "" }}
+                        </strong>
+                    </td>
+
+                    <td style="padding:14px">
+                        {{ alumno.group_code }}
+                    </td>
+
+                    <td style="padding:14px;text-align:center">
+                        {{ alumno.aprobadas }}
+                    </td>
+
+                    <td style="padding:14px;text-align:center">
+                        {{ alumno.reprobadas }}
+                    </td>
+
+                    <td style="padding:14px;text-align:center">
+                        {% if alumno.materias_pendientes > 0 %}
+                        <details style="display:inline-block;text-align:left">
+                            <summary style="cursor:pointer;color:#b42318;
+                                            font-weight:700;white-space:nowrap">
+                                {{ alumno.materias_pendientes }}
+                                <span style="font-size:11px">Ver materias</span>
+                            </summary>
+
+                            <div style="margin-top:10px;padding:12px;
+                                        background:#fff5f5;border:1px solid #f5d0d0;
+                                        border-radius:10px;min-width:220px;
+                                        max-width:300px">
+                                <strong style="font-size:12px">
+                                    Materias pendientes
+                                </strong>
+
+                                <ul style="padding-left:18px;margin:8px 0 0">
+                                    {% for materia in alumno.detalle_pendientes %}
+                                    <li style="margin-bottom:6px;font-size:12px">
+                                        {{ materia }}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </details>
+                        {% else %}
+                        <span style="color:#16803c;font-weight:700">0</span>
+                        {% endif %}
+                    </td>
+
+                    <td style="padding:14px;text-align:center">
+                        {% if alumno.materias_regularizadas > 0 %}
+                        <details style="display:inline-block;text-align:left">
+                            <summary style="cursor:pointer;color:#16803c;
+                                            font-weight:700;white-space:nowrap">
+                                {{ alumno.materias_regularizadas }}
+                                <span style="font-size:11px">Ver materias</span>
+                            </summary>
+                    
+                            <div style="margin-top:10px;padding:12px;
+                                        background:#f0fdf4;border:1px solid #bbf7d0;
+                                        border-radius:10px;min-width:220px;
+                                        max-width:300px">
+                                <strong style="font-size:12px">
+                                    Materias regularizadas
+                                </strong>
+                    
+                                <ul style="padding-left:18px;margin:8px 0 0">
+                                    {% for materia in alumno.detalle_regularizadas %}
+                                    <li style="margin-bottom:6px;font-size:12px">
+                                        {{ materia }}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </details>
+                        {% else %}
+                        <span style="color:#718096">0</span>
+                        {% endif %}
+                    </td>
+
+                    <td style="padding:14px;text-align:center">
+                        {{ alumno.recursaciones }}
+                    </td>
+
+                    <td style="padding:14px;text-align:center">
+                        {{ alumno.en_curso }}
+                    </td>
+
+                    <td style="padding:14px">
+                        {% if alumno.seguimiento == "Prioritario" %}
+                        <span style="color:#b42318;font-weight:700">
+                            Prioritario
+                        </span>
+                        {% elif alumno.seguimiento == "Atención" %}
+                        <span style="color:#b26a00;font-weight:700">
+                            Atención
+                        </span>
+                        {% else %}
+                        <span style="color:#16803c;font-weight:700">
+                            Regular
+                        </span>
+                        {% endif %}
+                    </td>
+
+                    <td style="padding:14px">
+                        <a href="/tutorias/alumnos/{{ alumno.student_id }}?periodo_id={{ selected_period_id }}"
+                           style="color:#174ea6;font-weight:700;
+                                  text-decoration:none;white-space:nowrap">
+                            Ver expediente &rarr;
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p id="sinResultadosHistorial"
+           style="display:none;margin-top:18px">
+            No se encontraron alumnos con los filtros seleccionados.
+        </p>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <strong>Sin historial disponible</strong>
+        <p>
+            No se encontraron alumnos para el periodo
+            y grupo seleccionados.
+        </p>
+    </div>
+    {% endif %}
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Materias pendientes</span>
+            <span class="metric-icon icon-purple">P</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_materias_pendientes | default(0) }}
+        </strong>
+        <span class="metric-footnote">
+            Materias reprobadas sin acreditación registrada
+        </span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Materias regularizadas</span>
+            <span class="metric-icon icon-blue">R</span>
+        </div>
+        <strong class="metric-value">
+            {{ resumen.total_materias_regularizadas | default(0) }}
+        </strong>
+        <span class="metric-footnote">
+            Materias reprobadas y posteriormente aprobadas
+        </span>
+    </article>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Interpretación de los indicadores</h2>
+            <p>
+                Los indicadores consideran registros académicos
+                acumulados hasta el periodo seleccionado.
+            </p>
+        </div>
+    </div>
+
+    <div style="margin-top:16px;line-height:1.8">
+        <p>
+            <strong>Regular:</strong>
+            ninguna materia pendiente de acreditar.
+        </p>
+        <p>
+            <strong>Atención:</strong>
+            entre 1 y 2 materias pendientes.
+        </p>
+        <p>
+            <strong>Prioritario:</strong>
+            3 o más materias pendientes.
+        </p>
+        <p style="color:#718096;font-size:13px">
+            La clasificación considera materias reprobadas
+            que no tienen una aprobación registrada hasta
+            el periodo seleccionado.
+            Los resultados son preliminares hasta validar
+            las claves oficiales de las asignaturas.
+        </p>
+    </div>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const buscador = document.getElementById("buscarHistorial");
+    const filtro = document.getElementById("filtroSeguimiento");
+    const tabla = document.getElementById("tablaHistorial");
+    const aviso = document.getElementById("sinResultadosHistorial");
+
+    if (!tabla) return;
+
+    function aplicarFiltros() {
+        const termino = buscador.value.trim().toLocaleLowerCase("es");
+        const seguimiento = filtro.value;
+        const filas = tabla.querySelectorAll("tbody tr");
+
+        let visibles = 0;
+
+        filas.forEach(function (fila) {
+            const coincideTexto = fila.textContent
+                .toLocaleLowerCase("es")
+                .includes(termino);
+
+            const coincideSeguimiento =
+                !seguimiento ||
+                fila.dataset.seguimiento === seguimiento;
+
+            const mostrar = coincideTexto && coincideSeguimiento;
+
+            fila.style.display = mostrar ? "" : "none";
+
+            if (mostrar) visibles++;
+        });
+
+        if (aviso) {
+            aviso.style.display =
+                visibles === 0 ? "block" : "none";
+        }
+    }
+
+    buscador.addEventListener("input", aplicarFiltros);
+    filtro.addEventListener("change", aplicarFiltros);
+});
+</script>
+
+{% endblock %}

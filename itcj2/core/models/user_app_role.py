@@ -1,6 +1,6 @@
 from sqlalchemy import BigInteger, Column, Integer, ForeignKey, Index
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class UserAppRole(Base):

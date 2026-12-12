@@ -3,12 +3,7 @@ Base declarativa de SQLAlchemy para itcj2 (sin Flask-SQLAlchemy).
 
 Todos los modelos de itcj2/ heredan de ``Base`` en lugar de ``db.Model``.
 """
-from sqlalchemy.orm import DeclarativeBase
-
-
-class Base(DeclarativeBase):
-    """Base para todos los modelos SQLAlchemy de itcj2."""
-    pass
+from itcj2.db_base import Base
 
 
 class Pagination:

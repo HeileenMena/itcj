@@ -134,6 +134,7 @@ class JWTMiddleware(BaseHTTPMiddleware):
                     "cn": data.get("cn"),
                     "name": data.get("name"),
                     "sv": _cur,
+                    **({"sid": data["sid"]} if isinstance(data.get("sid"), str) and data["sid"] else {}),
                 },
                 hours=_settings.JWT_EXPIRES_HOURS,
             )

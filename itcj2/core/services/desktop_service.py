@@ -25,6 +25,9 @@ DESKTOP_APPS: list[dict] = [
     {"key": "titulatec", "name": "TitulaTec", "url": "/titulatec/", "prefixes": ["/titulatec"],
      "icon": "graduation", "image": "core/images/app-icons/titulatec.webp",
      "pinned": True, "on_desktop": True, "badge_key": "titulatec", "system": False},
+    {"key": "tutorias", "name": "Tutorías", "url": "/tutorias/", "prefixes": ["/tutorias"],
+     "icon": "graduation", "image": "core/images/app-icons/tutorias.png",
+     "pinned": True, "on_desktop": True, "badge_key": "tutorias", "system": False},
     # Apps del sistema: sin imagen, ni en el escritorio ni ancladas.
     {"key": "profile", "name": "Perfil", "url": "/itcj/profile", "prefixes": ["/itcj/profile"],
      "icon": "user", "image": None,

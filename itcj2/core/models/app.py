@@ -2,7 +2,7 @@ from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class App(Base):

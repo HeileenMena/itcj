@@ -33,6 +33,9 @@ import itcj2.apps.maint.models      # noqa: F401, E402
 import itcj2.apps.titulatec.models  # noqa: F401, E402
 import itcj2.apps.directory.models  # noqa: F401, E402
 
+# Tutorias
+import itcj2.apps.tutorias.models  # noqa: F401, E402
+
 target_metadata = Base.metadata
 
 

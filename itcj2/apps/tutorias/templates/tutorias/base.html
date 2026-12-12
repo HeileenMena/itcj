@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#174ea6">
+    <title>{% block title %}Tutorías | ITCJ{% endblock %}</title>
+
+    {# Ajusta el endpoint static si la plataforma utiliza otro nombre de montaje. #}
+    <link rel="stylesheet"
+      href="/static/tutorias/css/tutorias.css?v={{ sv('css/tutorias.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="app-shell" id="appShell">
+        {% include "tutorias/partials/sidebar.html" %}
+
+        <div class="main-area">
+            {% include "tutorias/partials/header.html" %}
+
+            <main class="page-content" id="mainContent">
+                {% block content %}{% endblock %}
+            </main>
+
+            {% include "tutorias/partials/footer.html" %}
+        </div>
+    </div>
+
+    <script src="/static/tutorias/js/tutorias.js?v={{ sv('js/tutorias.js') }}" defer></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

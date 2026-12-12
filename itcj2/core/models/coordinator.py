@@ -2,7 +2,7 @@ from sqlalchemy import Column, Integer, BigInteger, Boolean, DateTime, Text, For
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import text
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class Coordinator(Base):

@@ -1,0 +1,220 @@
+{% extends "tutorias/base.html" %}
+
+{% block title %}Panel principal | Tutorías ITCJ{% endblock %}
+{% block breadcrumb %}Panel principal{% endblock %}
+
+{% block content %}
+
+<section class="welcome-row">
+    <div>
+        <p class="eyebrow">PANEL DE CONTROL</p>
+        <h1>¡Bienvenido, {{ current_user_name|default('Usuario', true) }}!</h1>
+        <p class="page-description">
+            Consulta tus grupos, alumnos e información histórica de tutorías.
+        </p>
+    </div>
+    <div class="welcome-date">
+        <span class="date-label">FECHA</span>
+        <strong>{{ today_label|default('') }}</strong>
+    </div>
+</section>
+
+<section class="selected-period-card">
+    <div class="selected-period-copy">
+        <span>PERIODO ACADÉMICO</span>
+        <strong>{{ selected_period_name|default('Sin periodo seleccionado', true) }}</strong>
+        <small>{{ selected_period_description }}</small>
+    </div>
+
+    <form method="get" action="/tutorias/">
+        <label for="periodo_id">Seleccionar semestre</label>
+        <select
+            id="periodo_id"
+            name="periodo_id"
+            onchange="this.form.submit()"
+            aria-label="Seleccionar periodo académico"
+        >
+            {% for periodo in academic_periods %}
+            <option
+                value="{{ periodo.id }}"
+                {% if periodo.id|string == selected_period_id|string %}selected{% endif %}
+            >
+                {{ periodo.name }}
+            </option>
+            {% endfor %}
+        </select>
+        <noscript>
+            <button type="submit">Consultar</button>
+        </noscript>
+    </form>
+</section>
+
+<section class="metrics-grid">
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Mis grupos</span>
+            <span class="metric-icon icon-blue">▤</span>
+        </div>
+        <strong class="metric-value">
+            {{ summary.groups if summary.groups is not none else '—' }}
+        </strong>
+        <span class="metric-footnote">Grupos del semestre</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Alumnos</span>
+            <span class="metric-icon icon-purple">♙</span>
+        </div>
+        <strong class="metric-value">
+            {{ summary.students if summary.students is not none else '—' }}
+        </strong>
+        <span class="metric-footnote">Alumnos de tus grupos</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Reportes pendientes</span>
+            <span class="metric-icon icon-orange">▧</span>
+        </div>
+        <strong class="metric-value">
+            {{ summary.pending_reports if summary.pending_reports is not none else '—' }}
+        </strong>
+        <span class="metric-footnote">Pendiente de implementar</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Periodos disponibles</span>
+            <span class="metric-icon icon-green">◷</span>
+        </div>
+        <strong class="metric-value">
+            {{ summary.periods if summary.periods is not none else '—' }}
+        </strong>
+        <span class="metric-footnote">Semestres con asignaciones</span>
+    </article>
+</section>
+
+<section class="dashboard-grid">
+    <article class="content-card chart-card">
+        <div class="card-heading">
+            <div>
+                <h2>Mis grupos del periodo</h2>
+                <p>Grupos asignados y cantidad de alumnos</p>
+            </div>
+            <span class="card-tag">Periodo seleccionado</span>
+        </div>
+
+        {% if academic_summary %}
+        <div class="horizontal-chart">
+            {% for grupo in academic_summary %}
+            <div class="chart-row">
+                <span class="chart-row-label">
+                    Grupo {{ grupo.group_code }}
+                </span>
+                <div class="chart-track">
+                    <div
+                        class="chart-fill fill-blue"
+                        style="width: {{ ((grupo.students / summary.students * 100) if summary.students else 0)|round(1) }}%"
+                    ></div>
+                </div>
+                <strong>{{ grupo.students }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>Sin grupos para mostrar</strong>
+            <p>No hay asignaciones en este periodo.</p>
+        </div>
+        {% endif %}
+    </article>
+
+    <article class="content-card activity-card">
+        <div class="card-heading">
+            <div>
+                <h2>Estado de mis grupos</h2>
+                <p>Asignaciones vigentes e históricas</p>
+            </div>
+        </div>
+
+        {% if academic_summary %}
+        <div style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse">
+                <thead>
+                    <tr>
+                        <th style="text-align:left;padding:12px">Grupo</th>
+                        <th style="text-align:left;padding:12px">Alumnos</th>
+                        <th style="text-align:left;padding:12px">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for grupo in academic_summary %}
+                    <tr>
+                        <td style="padding:12px">
+                            {{ grupo.group_code }}
+                        </td>
+                        <td style="padding:12px">
+                            {{ grupo.students }}
+                        </td>
+                        <td style="padding:12px">
+                            {{ grupo.status }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state compact">
+            <strong>Sin información</strong>
+            <p>Selecciona un periodo con grupos asignados.</p>
+        </div>
+        {% endif %}
+    </article>
+</section>
+
+<section class="quick-actions">
+    <div class="section-heading">
+        <div>
+            <h2>Accesos rápidos</h2>
+            <p>Accede a las funciones principales del módulo.</p>
+        </div>
+    </div>
+
+    <div class="quick-actions-grid">
+        <a class="quick-action" href="/tutorias/grupos">
+            <span class="quick-action-icon icon-blue">▤</span>
+            <span>
+                <strong>Consultar grupos</strong>
+                <small>Revisa tus grupos asignados</small>
+            </span>
+        </a>
+
+        <a class="quick-action" href="/tutorias/alumnos">
+            <span class="quick-action-icon icon-purple">♙</span>
+            <span>
+                <strong>Buscar alumnos</strong>
+                <small>Consulta información estudiantil</small>
+            </span>
+        </a>
+
+        <a class="quick-action" href="/tutorias/importaciones">
+            <span class="quick-action-icon icon-green">⇧</span>
+            <span>
+                <strong>Importar Excel</strong>
+                <small>Carga información histórica</small>
+            </span>
+        </a>
+
+        <a class="quick-action" href="/tutorias/reportes">
+            <span class="quick-action-icon icon-orange">▧</span>
+            <span>
+                <strong>Generar reportes</strong>
+                <small>Prepara tu reporte de tutoría</small>
+            </span>
+        </a>
+    </div>
+</section>
+
+{% endblock %}

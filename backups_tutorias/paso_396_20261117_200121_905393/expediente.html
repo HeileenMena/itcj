@@ -1,0 +1,387 @@
+{% extends "tutorias/base.html" %}
+
+{% block title %}Expediente académico | Tutorías ITCJ{% endblock %}
+
+{% block content %}
+
+<section class="welcome-row">
+    <div>
+        <p class="eyebrow">SEGUIMIENTO ACADÉMICO</p>
+        <h1>Expediente del alumno</h1>
+        <p class="page-description">
+            Consulta el historial académico y los periodos anteriores
+            del estudiante.
+        </p>
+    </div>
+    <a href="/tutorias/alumnos"
+       style="color:#174ea6;font-weight:700;text-decoration:none">
+        ← Volver a alumnos
+    </a>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <p class="eyebrow">DATOS GENERALES</p>
+            <h2>
+                {{ alumno.first_name or "" }}
+                {{ alumno.last_name or "" }}
+                {{ alumno.middle_name or "" }}
+            </h2>
+            <p>
+                Número de control:
+                <strong>{{ alumno.control_number or "No disponible" }}</strong>
+            </p>
+        </div>
+    </div>
+
+    <div style="margin-top:18px">
+        <strong>Grupos y periodos registrados</strong>
+
+        {% if grupos %}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+            {% for grupo in grupos %}
+            <div style="background:#eef4ff;border-radius:12px;
+                        padding:12px 16px">
+                <strong style="color:#174ea6">
+                    {{ grupo.group_code }}
+                </strong>
+                <div style="font-size:13px;margin-top:4px">
+                    {{ grupo.period_name }}
+                </div>
+                <small>{{ grupo.group_name }}</small>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p>No hay grupos registrados.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="metrics-grid">
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Registros académicos</span>
+            <span class="metric-icon icon-blue">M</span>
+        </div>
+        <strong class="metric-value">{{ total_registros }}</strong>
+        <span class="metric-footnote">Materias registradas por periodo</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Aprobadas</span>
+            <span class="metric-icon icon-blue">?</span>
+        </div>
+        <strong class="metric-value">{{ total_aprobadas }}</strong>
+        <span class="metric-footnote">Registros con resultado aprobado</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Reprobadas</span>
+            <span class="metric-icon icon-purple">!</span>
+        </div>
+        <strong class="metric-value">{{ total_reprobadas }}</strong>
+        <span class="metric-footnote">Incluye intentos anteriores</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Recursaciones</span>
+            <span class="metric-icon icon-purple">R</span>
+        </div>
+        <strong class="metric-value">{{ total_recursaciones }}</strong>
+        <span class="metric-footnote">Registros de recursación</span>
+    </article>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Historial académico</h2>
+            <p>Materias y calificaciones registradas del estudiante.</p>
+        </div>
+    </div>
+
+
+    {% if can_create_history and capture_periods and csrf_history_token %}
+    <div id="panelCapturaHistorial"
+         style="margin-top:20px;padding:22px;border:1px solid #dce6f4;
+                border-radius:14px;background:#f8fbff">
+
+        <h3 style="margin:0 0 8px;color:#153d70">
+            Registrar materia manualmente
+        </h3>
+
+        <p style="margin:0 0 20px;color:#53657d">
+            Captura informaci?n acad?mica ?nicamente
+            en los periodos que tienes autorizados.
+        </p>
+
+        <form id="formularioHistorialManual"
+              autocomplete="off">
+
+            <input type="hidden"
+                   id="csrfHistorialManual"
+                   value="{{ csrf_history_token }}">
+
+            <div style="display:grid;
+                        grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+                        gap:16px">
+
+                <label>
+                    <span>Periodo acad?mico *</span>
+                    <select name="periodo_id"
+                            id="capturaPeriodo"
+                            required
+                            style="display:block;width:100%;padding:11px;
+                                   margin-top:6px;border:1px solid #dce4ef;
+                                   border-radius:9px">
+                        <option value="">Selecciona un periodo</option>
+                        {% for periodo_id in capture_periods %}
+                        <option value="{{ periodo_id }}">
+                            Periodo {{ periodo_id }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    <span>Clave de materia</span>
+                    <input name="subject_code"
+                           maxlength="40"
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Nombre de la materia *</span>
+                    <input name="subject_name"
+                           maxlength="200"
+                           required
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Calificaci?n</span>
+                    <input name="grade"
+                           type="number"
+                           min="0"
+                           max="100"
+                           step="0.01"
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Resultado</span>
+                    <select name="result"
+                            style="display:block;width:100%;padding:11px;
+                                   margin-top:6px;border:1px solid #dce4ef;
+                                   border-radius:9px">
+                        <option value="">Sin especificar</option>
+                        <option value="APROBADA">Aprobada</option>
+                        <option value="REPROBADA">Reprobada</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span>Tipo de evaluaci?n</span>
+                    <select name="evaluation_type"
+                            style="display:block;width:100%;padding:11px;
+                                   margin-top:6px;border:1px solid #dce4ef;
+                                   border-radius:9px">
+                        <option value="">Sin especificar</option>
+                        <option value="ORDINARIO">Ordinario</option>
+                        <option value="RECURSACION">Recursaci?n</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span>N?mero de intento</span>
+                    <input name="attempt_number"
+                           type="number"
+                           min="1"
+                           step="1"
+                           style="display:block;width:100%;padding:11px;
+                                  margin-top:6px;border:1px solid #dce4ef;
+                                  border-radius:9px">
+                </label>
+
+                <label>
+                    <span>Observaciones</span>
+                    <textarea name="notes"
+                              rows="2"
+                              style="display:block;width:100%;padding:11px;
+                                     margin-top:6px;border:1px solid #dce4ef;
+                                     border-radius:9px"></textarea>
+                </label>
+            </div>
+
+            <p style="margin-top:18px;color:#64748b;font-size:13px">
+                * Campos obligatorios.
+                El guardado se habilitar? despu?s
+                de completar las pruebas de seguridad.
+            </p>
+
+            <button type="button"
+                    id="guardarHistorialManual"
+                    disabled
+                    style="margin-top:10px;padding:12px 20px;
+                           border:0;border-radius:9px;
+                           background:#94a3b8;color:white;
+                           cursor:not-allowed">
+                Guardar materia (pr?ximamente)
+            </button>
+
+            <p id="mensajeCapturaHistorial"
+               role="status"
+               aria-live="polite"></p>
+
+        </form>
+    </div>
+    {% endif %}
+
+    {% if historial %}
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
+        <select id="filtroPeriodo"
+                aria-label="Filtrar periodo académico"
+                style="padding:11px;border:1px solid #dce4ef;
+                       border-radius:10px;min-width:210px">
+            <option value="">Todos los periodos</option>
+            {% for registro in historial %}
+                {% if registro.period_id not in
+                      historial[:loop.index0] | map(attribute='period_id') | list %}
+                <option value="{{ registro.period_id }}">
+                    {{ registro.period_name }}
+                </option>
+                {% endif %}
+            {% endfor %}
+        </select>
+
+        <input id="buscarMateria"
+               type="search"
+               placeholder="Buscar materia o clave..."
+               aria-label="Buscar materia"
+               style="padding:11px;border:1px solid #dce4ef;
+                      border-radius:10px;flex:1;min-width:200px">
+    </div>
+
+    <div style="overflow-x:auto;margin-top:20px">
+        <table id="tablaHistorial"
+               style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th style="text-align:left;padding:12px">Periodo</th>
+                    <th style="text-align:left;padding:12px">Clave</th>
+                    <th style="text-align:left;padding:12px">Materia</th>
+                    <th style="text-align:left;padding:12px">Calificación</th>
+                    <th style="text-align:left;padding:12px">Resultado</th>
+                    <th style="text-align:left;padding:12px">Evaluación</th>
+                    <th style="text-align:left;padding:12px">Intento</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for registro in historial %}
+                <tr data-periodo="{{ registro.period_id }}"
+                    style="border-top:1px solid #e6ebf2">
+                    <td style="padding:12px">
+                        {{ registro.period_name }}
+                    </td>
+                    <td style="padding:12px">
+                        {{ registro.subject_code or "?" }}
+                    </td>
+                    <td style="padding:12px">
+                        <strong>{{ registro.subject_name }}</strong>
+                    </td>
+                    <td style="padding:12px">
+                        {% if registro.grade is not none %}
+                            {{ registro.grade }}
+                        {% else %}
+                            ?
+                        {% endif %}
+                    </td>
+                    <td style="padding:12px">
+                        {% if registro.result == "APROBADA" %}
+                        <span style="color:#16803c;font-weight:700">
+                            Aprobada
+                        </span>
+                        {% elif registro.result == "REPROBADA" %}
+                        <span style="color:#c0392b;font-weight:700">
+                            Reprobada
+                        </span>
+                        {% else %}
+                            {{ registro.result or "Pendiente" }}
+                        {% endif %}
+                    </td>
+                    <td style="padding:12px">
+                        {{ registro.evaluation_type or "?" }}
+                    </td>
+                    <td style="padding:12px">
+                        {{ registro.attempt_number or "?" }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p id="sinResultadosHistorial"
+           style="display:none;margin-top:18px">
+            No se encontraron materias con esos filtros.
+        </p>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <strong>Sin historial disponible</strong>
+        <p>Este alumno todav?a no tiene registros académicos.</p>
+    </div>
+    {% endif %}
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const periodo = document.getElementById("filtroPeriodo");
+    const buscador = document.getElementById("buscarMateria");
+    const tabla = document.getElementById("tablaHistorial");
+    const aviso = document.getElementById("sinResultadosHistorial");
+
+    if (!tabla || !periodo || !buscador) return;
+
+    function filtrar() {
+        const periodoSeleccionado = periodo.value;
+        const termino = buscador.value.trim().toLocaleLowerCase("es");
+        let visibles = 0;
+
+        tabla.querySelectorAll("tbody tr").forEach(function (fila) {
+            const coincidePeriodo = !periodoSeleccionado ||
+                fila.dataset.periodo === periodoSeleccionado;
+
+            const coincideBusqueda = fila.textContent
+                .toLocaleLowerCase("es")
+                .includes(termino);
+
+            const mostrar = coincidePeriodo && coincideBusqueda;
+            fila.style.display = mostrar ? "" : "none";
+
+            if (mostrar) visibles++;
+        });
+
+        if (aviso) {
+            aviso.style.display = visibles === 0 ? "block" : "none";
+        }
+    }
+
+    periodo.addEventListener("change", filtrar);
+    buscador.addEventListener("input", filtrar);
+});
+</script>
+
+{% endblock %}

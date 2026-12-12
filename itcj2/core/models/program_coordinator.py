@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, ForeignKey
 from sqlalchemy.orm import relationship
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class ProgramCoordinator(Base):

@@ -42,9 +42,20 @@ async def dashboard(
         return RedirectResponse("/itcj/m/", status_code=302)
 
     uid = int(user["sub"])
+
+    # Roles de escritorio de la aplicación principal ITCJ.
     user_roles = set(user_roles_in_app(db, uid, "itcj"))
 
-    if not user_roles & _DESKTOP_ROLES:
+    # Roles administrativos específicos de Tutorías.
+    tutorias_roles = set(user_roles_in_app(db, uid, "tutorias"))
+
+    # Permitir el dashboard a los administradores de Tutorías,
+    # sin conceder permisos sobre otras aplicaciones.
+    tiene_acceso_tutorias = bool(
+        tutorias_roles & {"admin", "coordinator"}
+    )
+
+    if not (user_roles & _DESKTOP_ROLES or tiene_acceso_tutorias):
         return RedirectResponse("/itcj/m/", status_code=302)
 
     from itcj2.core.services import desktop_service

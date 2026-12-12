@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text, ForeignKey, UniqueConstraint
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class Permission(Base):

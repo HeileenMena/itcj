@@ -5,7 +5,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import text
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class AcademicPeriod(Base):

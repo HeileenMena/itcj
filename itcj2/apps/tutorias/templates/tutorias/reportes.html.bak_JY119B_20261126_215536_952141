@@ -1,0 +1,201 @@
+
+{% extends "tutorias/base.html" %}
+
+{% block title %}Reporte semestral | Tutorías{% endblock %}
+
+{% block content %}
+
+<div class="welcome-row">
+    <div>
+        <h1>Reporte semestral</h1>
+        <p>Consulta el seguimiento académico de tus alumnos.</p>
+    </div>
+</div>
+
+
+<section class="selected-period-card">
+
+    <form
+        method="get"
+        action="{{ request.url.path }}"
+        id="filtrosReporte"
+        style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"
+    >
+
+        <div>
+            <label for="periodo_id">
+                Periodo académico
+            </label>
+
+            <select
+                name="periodo_id"
+                id="periodo_id"
+                onchange="cambiarPeriodoReporte()"
+            >
+                {% for periodo in academic_periods %}
+                <option
+                    value="{{ periodo.id }}"
+                    {% if periodo.id == selected_period_id %}
+                    selected
+                    {% endif %}
+                >
+                    {{ periodo.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="grupo_id">
+                Grupo
+            </label>
+
+            <select
+                name="grupo_id"
+                id="grupo_id"
+                onchange="cambiarGrupoReporte()"
+            >
+                <option value="">Todos los grupos</option>
+
+                {% for grupo in grupos %}
+                <option
+                    value="{{ grupo.group_id }}"
+                    {% if grupo.group_id == selected_group_id %}
+                    selected
+                    {% endif %}
+                >
+                    {{ grupo.group_code }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+    </form>
+
+</section>
+
+<script>
+function cambiarPeriodoReporte() {
+    const formulario = document.getElementById("filtrosReporte");
+    const grupo = document.getElementById("grupo_id");
+
+    // Al cambiar de periodo, reiniciar el grupo seleccionado.
+    grupo.value = "";
+
+    // Evitar enviar un grupo_id vacío.
+    grupo.disabled = true;
+
+    formulario.submit();
+}
+
+function cambiarGrupoReporte() {
+    const formulario = document.getElementById("filtrosReporte");
+    const grupo = document.getElementById("grupo_id");
+
+    // Si se seleccionan todos los grupos,
+    // no enviar grupo_id vacío a FastAPI.
+    grupo.disabled = grupo.value === "";
+
+    formulario.submit();
+}
+</script>
+
+
+<section class="metrics-grid">
+
+    {% for etiqueta, valor in [
+        ("Alumnos", resumen.total_alumnos),
+        ("Inscritos", resumen.alumnos_inscritos),
+        ("Regulares", resumen.alumnos_regulares),
+        ("Atención", resumen.alumnos_atencion),
+        ("Prioritarios", resumen.alumnos_prioritarios),
+        ("Materias pendientes", resumen.total_materias_pendientes),
+        ("Materias regularizadas", resumen.total_materias_regularizadas)
+    ] %}
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">{{ etiqueta }}</span>
+            <span class="metric-icon icon-blue">A</span>
+        </div>
+        <strong class="metric-value">{{ valor }}</strong>
+    </article>
+    {% endfor %}
+
+</section>
+
+<section class="content-card">
+
+    <div class="card-heading">
+        <div>
+            <h2>Detalle del reporte</h2>
+            <p>
+                Periodo:
+                {{ selected_period_name or "Sin seleccionar" }}
+            </p>
+        </div>
+        {% if selected_period_id and can_export %}
+        <a href="{{ request.url_for('tutorias:reportes_excel') }}?periodo_id={{ selected_period_id }}{% if selected_group_id is not none %}&amp;grupo_id={{ selected_group_id }}{% endif %}"
+            style="
+                display:inline-block;
+                background:#16803c;
+                color:white;
+                padding:11px 18px;
+                border-radius:9px;
+                text-decoration:none;
+                font-weight:600;
+            ">
+            Descargar Excel
+        </a>
+        {% endif %}
+        </div>
+    <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th>No. control</th>
+                    <th>Alumno</th>
+                    <th>Grupo</th>
+                    <th>Inscripción</th>
+                    <th>Aprobadas</th>
+                    <th>Reprobadas</th>
+                    <th>Pendientes</th>
+                    <th>Regularizadas</th>
+                    <th>Recursamientos</th>
+                    <th>Seguimiento</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for alumno in alumnos %}
+                <tr>
+                    <td>{{ alumno.numero_control }}</td>
+                    <td>{{ alumno.nombre_completo }}</td>
+                    <td>{{ alumno.grupo or "—" }}</td>
+                    <td>{{ alumno.estado_inscripcion or "—" }}</td>
+                    <td>{{ alumno.aprobadas }}</td>
+                    <td>{{ alumno.reprobadas }}</td>
+                    <td>{{ alumno.materias_pendientes }}</td>
+                    <td>{{ alumno.materias_regularizadas }}</td>
+                    <td>{{ alumno.recursaciones }}</td>
+                    <td>{{ alumno.seguimiento }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10" style="text-align:center;padding:24px">
+                        No hay alumnos para el periodo seleccionado.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <p style="margin-top:16px;color:#718096;font-size:12px">
+        Los indicadores de materias pendientes y regularizadas
+        son preliminares hasta validar las claves oficiales
+        de las asignaturas con el SII.
+    </p>
+
+</section>
+
+{% endblock %}

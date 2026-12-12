@@ -1,0 +1,47 @@
+<header class="topbar">
+    <div class="topbar-left">
+        <button class="icon-button sidebar-toggle" id="sidebarToggle"
+                type="button" aria-label="Contraer o expandir menú"
+                aria-controls="sidebar" aria-expanded="true">
+            <span aria-hidden="true">☰</span>
+        </button>
+        <div class="breadcrumb">
+            <span>ITCJ</span><span class="breadcrumb-separator">/</span>
+            <strong>{% block breadcrumb %}Tutorías{% endblock %}</strong>
+        </div>
+    </div>
+
+    <div class="topbar-actions">
+        <label class="period-control" for="periodSelect">
+            <span class="period-label">Periodo académico</span>
+            <select id="periodSelect" name="periodo">
+                {% for period in academic_periods|default([]) %}
+                    <option value="{{ period.id }}"
+                        {% if selected_period_id is defined and period.id == selected_period_id %}selected{% endif %}>
+                        {{ period.name }}
+                    </option>
+                {% else %}
+                    <option value="">Sin periodos disponibles</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <button class="icon-button notification-button" type="button"
+                aria-label="Notificaciones">
+            <span aria-hidden="true">♧</span>
+            {% if notification_count|default(0) > 0 %}
+                <span class="notification-dot"></span>
+            {% endif %}
+        </button>
+
+        <div class="user-menu">
+            <div class="avatar" aria-hidden="true">
+                {{ (current_user_name|default('Usuario'))[:1]|upper }}
+            </div>
+            <div class="user-details">
+                <strong>{{ current_user_name|default('Usuario') }}</strong>
+                <span>{{ current_user_role|default('Tutor') }}</span>
+            </div>
+        </div>
+    </div>
+</header>

@@ -5,7 +5,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class Theme(Base):

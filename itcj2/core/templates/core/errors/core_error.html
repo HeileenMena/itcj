@@ -5,6 +5,72 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Error {{ error_code }} - ITCJ</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='core/css/error.css') }}?v={{ sv('core', 'css/error.css') }}">
+
+    <style>
+        /* Acciones exclusivas de la pagina de error */
+        .error-actions {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 1.75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .error-return-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 0.8rem 1.5rem;
+            border: 1px solid #1d4ed8;
+            border-radius: 10px;
+            background-color: #1d4ed8;
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            line-height: 1.4;
+            text-align: center;
+            text-decoration: none;
+            transition:
+                background-color 160ms ease,
+                border-color 160ms ease,
+                box-shadow 160ms ease;
+        }
+
+        .error-return-link:hover {
+            background-color: #1e40af;
+            border-color: #1e40af;
+            color: #ffffff;
+            text-decoration: none;
+        }
+
+        .error-return-link:focus-visible {
+            outline: 3px solid #93c5fd;
+            outline-offset: 3px;
+        }
+
+        .error-return-link:active {
+            background-color: #1e3a8a;
+        }
+
+        @media (max-width: 480px) {
+            .error-actions {
+                width: 100%;
+            }
+
+            .error-return-link {
+                width: 100%;
+                box-sizing: border-box;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .error-return-link {
+                transition: none;
+            }
+        }
+    </style>
+
 </head>
 <body>
     <div class="error-container">
@@ -36,10 +102,47 @@
                 </div>
             </div>
 
+            {% if button_url %}
+            <div class="error-actions">
+                <a id="errorActionBtn" class="error-return-link"
+                   href="{{ button_url }}"
+                   {% if button_exits_app %}
+                   data-exits-app="true"
+                   {% endif %}>
+                    {{ button_label or 'Ir al inicio' }}
+                </a>
+            </div>
+            {% endif %}
+
             <div class="footer">
                 <p class="footer-text">ITCJ - Instituto Tecnológico de Ciudad Juárez</p>
             </div>
         </div>
     </div>
+{% if button_url and button_exits_app %}
+    <script>
+      // Botón "Ir al panel principal": SALE de la app (sin acceso). Dentro
+      // del iframe del dashboard avisa al parent (postMessage CLOSE_APP)
+      // para cerrar SOLO esta ventana, sin recargar el escritorio. Fuera
+      // del iframe, navega normal al panel core (href del <a>).
+      (function () {
+        var btn = document.getElementById('errorActionBtn');
+        if (!btn) return;
+        var inIframe = window.self !== window.top;
+        btn.addEventListener('click', function (e) {
+          if (!inIframe) return;
+          e.preventDefault();
+          try {
+            window.parent.postMessage(
+              { type: 'CLOSE_APP', source: 'error-page' },
+              window.location.origin
+            );
+          } catch (err) {
+            window.location.href = btn.getAttribute('href');
+          }
+        });
+      })();
+    </script>
+    {% endif %}
 </body>
 </html>

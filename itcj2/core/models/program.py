@@ -2,7 +2,7 @@ from sqlalchemy import CheckConstraint, Column, Integer, String, Text, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import text
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 # Nivel academico de una carrera. Sin Enum por convencion del proyecto: el
 # dominio se cierra con el CheckConstraint de __table_args__ (mismo texto que

@@ -4,7 +4,7 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship, object_session
 from sqlalchemy.sql import text
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 
 class User(Base):

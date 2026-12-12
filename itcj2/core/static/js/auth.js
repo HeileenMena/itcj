@@ -7,6 +7,7 @@
       if (user?.role === "student") window.location.href = "/student/home";
       else if (user?.role === "coordinator") window.location.href = "/coord/home";
       else if (user?.role === "social_service") window.location.href = "/social/home";
+      else if (user?.role === "tutor") window.location.href = "/tutorias/";
       else window.location.href = "/";
     }
   } catch {}
@@ -55,6 +56,7 @@
       else if (user?.role === "student") window.location.href = "/itcj/m/";
       else if (user?.role === "coordinator") window.location.href = "/itcj/dashboard";
       else if (user?.role === "social_service") window.location.href = "/itcj/dashboard";
+      else if (user?.role === "tutor") window.location.href = "/tutorias/";
       else window.location.href = "/itcj/dashboard";
     } catch {
       showError("No se pudo conectar con el servidor.");

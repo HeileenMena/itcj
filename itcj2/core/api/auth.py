@@ -5,6 +5,7 @@ Comparte la misma cookie (itcj_token) con Flask para que la sesión
 sea transparente entre ambos servidores.
 """
 import logging
+import secrets
 
 from fastapi import APIRouter, Request, Response, HTTPException
 from sqlalchemy.orm import Session
@@ -73,6 +74,7 @@ def login(body: LoginRequest, request: Request, response: Response, db: DbSessio
             "cn": user.get("control_number"),
             "name": user["full_name"],
             "sv": _sv,
+            "sid": secrets.token_urlsafe(32),
         },
         hours=_settings.JWT_EXPIRES_HOURS,
     )

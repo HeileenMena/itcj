@@ -1,0 +1,64 @@
+<aside class="sidebar" id="sidebar" aria-label="Navegación principal">
+    <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" role="img">
+                <path d="M3 8.2 12 3l9 5.2-9 5.1L3 8.2Z"></path>
+                <path d="M6.5 10.2v5.1c3.2 2.5 7.8 2.5 11 0v-5.1"></path>
+                <path d="M21 8.2v6"></path>
+            </svg>
+        </div>
+        <div class="brand-copy">
+            <strong>ITCJ</strong>
+            <span>Portal de Tutorías</span>
+        </div>
+    </div>
+
+    <div class="sidebar-section-label">MENÚ PRINCIPAL</div>
+    <nav class="sidebar-nav">
+        <a class="nav-link {% if active_page|default('dashboard') == 'dashboard' %}is-active{% endif %}"
+           href="/tutorias/" {% if active_page|default('dashboard') == 'dashboard' %}aria-current="page"{% endif %}>
+            <span class="nav-icon" aria-hidden="true">▦</span><span class="nav-text">Inicio</span>
+        </a>
+        <a class="nav-link {% if active_page|default('') == 'grupos' %}is-active{% endif %}"
+           href="/tutorias/grupos">
+            <span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Mis grupos</span>
+        </a>
+        <a class="nav-link {% if active_page|default('') == 'alumnos' %}is-active{% endif %}"
+           href="/tutorias/alumnos">
+            <span class="nav-icon" aria-hidden="true">♙</span><span class="nav-text">Alumnos</span>
+        </a>
+        <a class="nav-link {% if active_page|default('') == 'historial' %}is-active{% endif %}"
+           href="/tutorias/historial">
+            <span class="nav-icon" aria-hidden="true">◷</span><span class="nav-text">Historial académico</span>
+        </a>
+    </nav>
+
+    <div class="sidebar-section-label">GESTIÓN</div>
+    <nav class="sidebar-nav">
+        <a class="nav-link {% if active_page|default('') == 'importaciones' %}is-active{% endif %}"
+           href="/tutorias/importaciones">
+            <span class="nav-icon" aria-hidden="true">⇧</span><span class="nav-text">Importar Excel</span>
+        </a>
+        <a class="nav-link {% if active_page|default('') == 'reportes' %}is-active{% endif %}"
+           href="/tutorias/reportes">
+            <span class="nav-icon" aria-hidden="true">▧</span><span class="nav-text">Reportes</span>
+        </a>
+        {% if can_consolidate|default(false) %}
+        <a class="nav-link {% if active_page|default('') == 'consolidacion' %}is-active{% endif %}"
+           href="/tutorias/consolidacion">
+            <span class="nav-icon" aria-hidden="true">▥</span><span class="nav-text">Consolidación</span>
+        </a>
+        {% endif %}
+    </nav>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-help">
+            <span class="help-symbol" aria-hidden="true">?</span>
+            <div class="nav-text">
+                <strong>¿Necesitas ayuda?</strong>
+                <span>Consulta soporte del sistema</span>
+            </div>
+        </div>
+        <div class="sidebar-version">Tutorías · ITCJ</div>
+    </div>
+</aside>

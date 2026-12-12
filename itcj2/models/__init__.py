@@ -13,6 +13,7 @@ from itcj2.core.models import (  # noqa: F401
     Notification, Position, UserPosition, PositionAppRole,
     PositionAppPerm, ProgramPosition,
     TaskDefinition, PeriodicTask, TaskRun,
+    StudentProfile,
 )
 
 # Helpdesk
@@ -54,3 +55,12 @@ from itcj2.apps.maint.models import (  # noqa: F401
 
 # Directory
 from itcj2.apps.directory.models import DirectoryEntry, DirectorySettings  # noqa: F401
+
+
+# Tutorias
+from itcj2.apps.tutorias.models import (
+    Grupo,
+    AlumnoGrupo,
+    AsignacionTutor,
+    HistorialAcademico,
+)  # noqa: F401

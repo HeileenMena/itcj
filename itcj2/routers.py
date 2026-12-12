@@ -55,6 +55,10 @@ def register_routers(app: FastAPI):
     from itcj2.apps.vistetec.pages.router import vistetec_pages_router
     app.include_router(vistetec_pages_router)
 
+    # Tutorías API y páginas (prefix /tutorias)
+    from itcj2.apps.tutorias.router import router as tutorias_router
+    app.include_router(tutorias_router)
+
     # Maint pages (prefix /maint): dashboard, tickets, admin
     from itcj2.apps.maint.pages.router import maint_pages_router
     app.include_router(maint_pages_router)

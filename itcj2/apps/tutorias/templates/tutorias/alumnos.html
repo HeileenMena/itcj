@@ -1,0 +1,192 @@
+{% extends "tutorias/base.html" %}
+
+{% block title %}Alumnos | Tutorías ITCJ{% endblock %}
+
+{% block content %}
+
+<section class="welcome-row">
+    <div>
+        <p class="eyebrow">GESTIÓN ACADÉMICA</p>
+        <h1>Alumnos</h1>
+        <p class="page-description">
+            Consulta los estudiantes de tus grupos y periodos académicos.
+        </p>
+    </div>
+</section>
+
+<section class="selected-period-card">
+    <div class="selected-period-copy">
+        <span>PERIODO ACADÉMICO</span>
+        <strong>{{ selected_period_name or "Sin periodo disponible" }}</strong>
+        <small>Consulta de estudiantes por semestre</small>
+    </div>
+
+    <form method="get" action="/tutorias/alumnos">
+        <label for="periodo_id">Seleccionar semestre</label>
+        <select id="periodo_id" name="periodo_id"
+                onchange="this.form.submit()">
+            {% for periodo in academic_periods %}
+            <option value="{{ periodo.id }}"
+                {% if periodo.id|string == selected_period_id|string %}
+                selected
+                {% endif %}>
+                {{ periodo.name }}
+            </option>
+            {% endfor %}
+        </select>
+        <noscript><button type="submit">Consultar</button></noscript>
+    </form>
+</section>
+
+<section class="metrics-grid">
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Alumnos registrados</span>
+            <span class="metric-icon icon-blue">A</span>
+        </div>
+        <strong class="metric-value">{{ total_alumnos }}</strong>
+        <span class="metric-footnote">En la consulta actual</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Grupos asignados</span>
+            <span class="metric-icon icon-purple">G</span>
+        </div>
+        <strong class="metric-value">{{ total_grupos }}</strong>
+        <span class="metric-footnote">Del periodo seleccionado</span>
+    </article>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Listado de alumnos</h2>
+            <p>Busca estudiantes o selecciona un grupo.</p>
+        </div>
+    </div>
+
+    <form method="get" action="/tutorias/alumnos"
+          style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
+
+        {% if selected_period_id is not none %}
+        <input type="hidden" name="periodo_id"
+               value="{{ selected_period_id }}">
+        {% endif %}
+
+        <select name="grupo_id"
+                aria-label="Filtrar por grupo"
+                onchange="this.form.submit()"
+                style="padding:11px;border:1px solid #dce4ef;
+                       border-radius:10px;min-width:190px">
+            <option value="">Todos mis grupos</option>
+            {% for grupo in grupos %}
+            <option value="{{ grupo.group_id }}"
+                {% if selected_group_id is not none
+                   and grupo.group_id|string == selected_group_id|string %}
+                selected
+                {% endif %}>
+                {{ grupo.group_code }} - {{ grupo.group_name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <input id="buscarAlumno" type="search"
+               placeholder="Buscar nombre o número de control..."
+               aria-label="Buscar alumnos"
+               style="padding:11px;border:1px solid #dce4ef;
+                      border-radius:10px;flex:1;min-width:220px">
+    </form>
+
+    {% if alumnos %}
+    <div style="overflow-x:auto;margin-top:20px">
+        <table id="tablaAlumnos"
+               style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th style="text-align:left;padding:12px">No. control</th>
+                    <th style="text-align:left;padding:12px">Alumno</th>
+                    <th style="text-align:left;padding:12px">Grupo</th>
+                    <th style="text-align:left;padding:12px">Inscripción</th>
+                    <th style="text-align:left;padding:12px">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alumno in alumnos %}
+                <tr style="border-top:1px solid #e6ebf2">
+                    <td style="padding:14px">
+                        {{ alumno.control_number or "Sin número" }}
+                    </td>
+                    <td style="padding:14px">
+                        <strong>
+                            {{ alumno.last_name or "" }}
+                            {{ alumno.middle_name or "" }}
+                            {{ alumno.first_name or "" }}
+                        </strong>
+                    </td>
+                    <td style="padding:14px">
+                        {{ alumno.group_code }}
+                    </td>
+                    <td style="padding:14px">
+                        {% if alumno.status == "ENROLLED" %}
+                            <span style="color:#16803c;font-weight:600">
+                                Inscrito
+                            </span>
+                        {% else %}
+                            {{ alumno.status }}
+                        {% endif %}
+                    </td>
+                
+                    <td style="padding:14px">
+                        <a href="/tutorias/alumnos/{{ alumno.student_id }}"
+                           style="color:#174ea6;font-weight:700;
+                                  text-decoration:none;white-space:nowrap">
+                            Ver expediente &rarr;
+                        </a>
+                    </td>
+</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p id="sinResultados" style="display:none;margin-top:18px">
+            No se encontraron alumnos con esa b?squeda.
+        </p>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>Sin alumnos disponibles</strong>
+        <p>No se encontraron estudiantes para esta selecci?n.</p>
+    </div>
+    {% endif %}
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const buscador = document.getElementById("buscarAlumno");
+    const tabla = document.getElementById("tablaAlumnos");
+    const aviso = document.getElementById("sinResultados");
+
+    if (!buscador || !tabla) return;
+
+    buscador.addEventListener("input", function () {
+        const termino = buscador.value.trim().toLocaleLowerCase("es");
+        const filas = tabla.querySelectorAll("tbody tr");
+        let visibles = 0;
+
+        filas.forEach(function (fila) {
+            const coincide = fila.textContent
+                .toLocaleLowerCase("es")
+                .includes(termino);
+
+            fila.style.display = coincide ? "" : "none";
+            if (coincide) visibles++;
+        });
+
+        if (aviso) {
+            aviso.style.display = visibles === 0 ? "block" : "none";
+        }
+    });
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,34 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from itcj2.apps.tutorias.api.dependencies import get_db
+from itcj2.apps.tutorias.auth import require_tutorias_groups_api
+from itcj2.apps.tutorias.services.grupos_service import obtener_grupos_tutor
+
+router = APIRouter(prefix="/grupos", tags=["Tutorias - Grupos"])
+
+
+@router.get("")
+def listar_grupos(
+    periodo_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_tutorias_groups_api),
+):
+    try:
+        grupos = obtener_grupos_tutor(
+            db=db,
+            tutor_user_id=int(user["sub"]),
+            periodo_id=periodo_id,
+        )
+
+        return {
+            "total": len(grupos),
+            "grupos": grupos,
+        }
+
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible consultar los grupos.",
+        ) from exc

@@ -1,0 +1,47 @@
+ M itcj2/apps/tutorias/api/alumnos.py
+ M itcj2/apps/tutorias/api/dashboard.py
+ M itcj2/apps/tutorias/api/grupos.py
+ M itcj2/apps/tutorias/api/historial.py
+ M itcj2/apps/tutorias/api/router.py
+ M itcj2/apps/tutorias/models/historial_academico.py
+ M itcj2/apps/tutorias/pages/router.py
+ M itcj2/apps/tutorias/services/dashboard_service.py
+ M itcj2/apps/tutorias/templates/tutorias/dashboard.html
+ M itcj2/core/pages/dashboard.py
+ M itcj2/core/services/desktop_service.py
+ M itcj2/core/static/js/auth.js
+ M itcj2/main.py
+ M itcj2/models/__init__.py
+ M migrations/versions/tu20261113a_tutorias_initial_schema.py
+?? backups/
+?? backups_tutorias/
+?? docs/
+?? generar_datos_ficticios_tutorias.py
+?? inicializar_autorizacion_tutorias.py
+?? itcj2/apps/tutorias/auth.py
+?? itcj2/apps/tutorias/schemas/historial_captura.py
+?? itcj2/apps/tutorias/services/access_scope_service.py
+?? itcj2/apps/tutorias/services/alumnos_service.py
+?? itcj2/apps/tutorias/services/captura_access_service.py
+?? itcj2/apps/tutorias/services/captura_historial_service.py
+?? itcj2/apps/tutorias/services/consolidacion_service.py
+?? itcj2/apps/tutorias/services/csrf_service.py
+?? itcj2/apps/tutorias/services/expediente_service.py
+?? itcj2/apps/tutorias/services/grupos_service.py
+?? itcj2/apps/tutorias/services/historial_service.py
+?? itcj2/apps/tutorias/services/reportes_service.py
+?? itcj2/apps/tutorias/static/tutorias/
+?? itcj2/apps/tutorias/templates/tutorias/alumnos.html
+?? itcj2/apps/tutorias/templates/tutorias/consolidacion.html
+?? itcj2/apps/tutorias/templates/tutorias/expediente.html
+?? itcj2/apps/tutorias/templates/tutorias/grupos.html
+?? itcj2/apps/tutorias/templates/tutorias/historial.html
+?? itcj2/apps/tutorias/templates/tutorias/reportes.html
+?? itcj2/core/static/images/app-icons/tutorias.png
+?? migrations/versions/tu20261117b_tutorias_coordinator_role.py
+?? respaldos_tutorias/
+?? scripts/reconstruir_tutorias_demo.py
+?? scripts/reticula_administracion.py
+?? scripts/reticulas_tutorias.py
+?? scripts/tutorias/
+?? scripts/validar_reconstruccion_tutorias.py

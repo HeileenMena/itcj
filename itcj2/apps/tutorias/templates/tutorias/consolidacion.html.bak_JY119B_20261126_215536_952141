@@ -1,0 +1,168 @@
+
+{% extends "tutorias/base.html" %}
+
+{% block title %}Consolidado institucional | Tutorías{% endblock %}
+
+{% block content %}
+
+<div class="welcome-row">
+    <div>
+        <h1>Consolidado institucional</h1>
+        <p>Reporte académico general de Tutorías.</p>
+    </div>
+</div>
+
+<section class="selected-period-card">
+    <form
+        method="get"
+        action="{{ request.url.path }}"
+        style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"
+    >
+        <div>
+            <label for="periodo_id">Periodo académico</label>
+
+            <select
+                id="periodo_id"
+                name="periodo_id"
+                onchange="this.form.submit()"
+            >
+                {% for periodo in academic_periods %}
+                <option
+                    value="{{ periodo.id }}"
+                    {% if periodo.id == selected_period_id %}
+                    selected
+                    {% endif %}
+                >
+                    {{ periodo.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="selected-period-copy">
+            <span>PERIODO SELECCIONADO</span>
+            <strong>
+                {{ selected_period_name or "Sin periodo seleccionado" }}
+            </strong>
+        </div>
+    </form>
+</section>
+
+<section class="metrics-grid">
+    {% for etiqueta, valor in [
+        ("Alumnos", resumen.total_alumnos),
+        ("Inscritos", resumen.alumnos_inscritos),
+        ("Regulares", resumen.alumnos_regulares),
+        ("Atención", resumen.alumnos_atencion),
+        ("Prioritarios", resumen.alumnos_prioritarios),
+        ("Materias pendientes", resumen.total_materias_pendientes),
+        ("Materias regularizadas", resumen.total_materias_regularizadas)
+    ] %}
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">{{ etiqueta }}</span>
+            <span class="metric-icon icon-blue">A</span>
+        </div>
+
+        <strong class="metric-value">{{ valor }}</strong>
+    </article>
+
+    {% endfor %}
+</section>
+
+<section class="content-card" style="margin-bottom:20px">
+    <div class="card-heading">
+        <div>
+            <h2>Resumen por tutor</h2>
+            <p>
+                Distribución institucional del periodo
+                {{ selected_period_name or "seleccionado" }}.
+            </p>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:18px">
+        <table style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th>ID del tutor</th>
+                    <th>Grupos</th>
+                    <th>Alumnos</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for tutor in tutores %}
+                <tr>
+                    <td>{{ tutor.tutor_user_id }}</td>
+                    <td>{{ tutor.total_grupos }}</td>
+                    <td>{{ tutor.total_alumnos }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" style="text-align:center;padding:24px">
+                        No hay tutores para este periodo.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Alumnos del consolidado</h2>
+            <p>
+                Seguimiento académico de todos los grupos
+                incluidos en el reporte institucional.
+            </p>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:18px">
+        <table style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th>No. control</th>
+                    <th>Nombre completo</th>
+                    <th>Grupo</th>
+                    <th>Tutor ID</th>
+                    <th>Pendientes</th>
+                    <th>Regularizadas</th>
+                    <th>Seguimiento</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for alumno in alumnos %}
+                <tr>
+                    <td>{{ alumno.numero_control }}</td>
+                    <td>{{ alumno.nombre_completo }}</td>
+                    <td>{{ alumno.grupo or "—" }}</td>
+                    <td>{{ alumno.tutor_user_id }}</td>
+                    <td>{{ alumno.materias_pendientes }}</td>
+                    <td>{{ alumno.materias_regularizadas }}</td>
+                    <td>{{ alumno.seguimiento }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" style="text-align:center;padding:24px">
+                        No hay alumnos para este periodo.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <p style="margin-top:16px;color:#718096;font-size:12px">
+        Los indicadores de materias pendientes y regularizadas
+        son preliminares hasta validar las claves oficiales
+        de las asignaturas con el SII.
+    </p>
+</section>
+
+{% endblock %}

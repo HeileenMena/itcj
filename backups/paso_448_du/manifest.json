@@ -1,0 +1,132 @@
+[
+  {
+    "archivo": "itcj2\\apps\\tutorias\\models\\__init__.py",
+    "sha256": "563be0d3c4cfdd8f60cff22e93b5c9a7dcefcd2641c0e322dc077b0cc23e310e",
+    "bytes": 249
+  },
+  {
+    "archivo": "itcj2\\apps\\tutorias\\models\\alumno.py",
+    "sha256": "58b0f809643676a6be7394bee02eea3ed314828c521e12c55fb49a27295dce2b",
+    "bytes": 1718
+  },
+  {
+    "archivo": "itcj2\\apps\\tutorias\\models\\asignacion.py",
+    "sha256": "8c99e72a67e989af5f3c23dd421a36f7eb0149dcbd8ddd569ff278ee349f812a",
+    "bytes": 1774
+  },
+  {
+    "archivo": "itcj2\\apps\\tutorias\\models\\grupo.py",
+    "sha256": "e48899406c9b73f926b550b472002bcead81d1a98ace68b33db2227832888d00",
+    "bytes": 1708
+  },
+  {
+    "archivo": "itcj2\\apps\\tutorias\\models\\historial_academico.py",
+    "sha256": "fc57757ffb63b9ea48b92c150850822443771316dbddc25f9e2c95b1849b8acc",
+    "bytes": 3622
+  },
+  {
+    "archivo": "itcj2\\apps\\tutorias\\models\\reporte.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "archivo": "itcj2\\core\\models\\__init__.py",
+    "sha256": "c3d319365d473ca14fc55579fa8fd80683288a21e39d527468ab4a8214376ebd",
+    "bytes": 1141
+  },
+  {
+    "archivo": "itcj2\\core\\models\\academic_period.py",
+    "sha256": "884d2adc785243bc87da9f9caa16b705ff24f1e8ea1a03b330fbb8bd3aeb977a",
+    "bytes": 3051
+  },
+  {
+    "archivo": "itcj2\\core\\models\\app.py",
+    "sha256": "3ae3cc0239bc251aefa9dabb24197f4f183438c2589cd68b22c676bce209d0a3",
+    "bytes": 2007
+  },
+  {
+    "archivo": "itcj2\\core\\models\\coordinator.py",
+    "sha256": "ad59b6a17805470a33bc21f2d8ad395e5de37a91f097edc1c970712e2cd6aca6",
+    "bytes": 1802
+  },
+  {
+    "archivo": "itcj2\\core\\models\\department.py",
+    "sha256": "13d7bda37cd4f53bf122005a617cff0087dbde90b3c9886e94683796bf473ede",
+    "bytes": 4938
+  },
+  {
+    "archivo": "itcj2\\core\\models\\notification.py",
+    "sha256": "d15805a74aee890c8e3b5666424efaeb81c728f83ad5d1480c71c96715368950",
+    "bytes": 5711
+  },
+  {
+    "archivo": "itcj2\\core\\models\\permission.py",
+    "sha256": "4c43c7ba2fad7306ad819069b3cf83fac05a971332fa1eb4496c011e1b1b8d58",
+    "bytes": 564
+  },
+  {
+    "archivo": "itcj2\\core\\models\\position.py",
+    "sha256": "39e994e5dbdd18a607e0735aaa6c40304e2583a19ba2a2c537a971a67f0c35f5",
+    "bytes": 5298
+  },
+  {
+    "archivo": "itcj2\\core\\models\\program.py",
+    "sha256": "f0dc550b8c44eb52e6d78cd3d22f8c822ecf433311638cd10f4470c4e67ae783",
+    "bytes": 2478
+  },
+  {
+    "archivo": "itcj2\\core\\models\\program_coordinator.py",
+    "sha256": "6b908cbd97801af2c558b6b782871e7c7dd2202a0b037ba98a85fcb136c993af",
+    "bytes": 751
+  },
+  {
+    "archivo": "itcj2\\core\\models\\role.py",
+    "sha256": "246ccb18c51c6d0742536e424e0134cba9c3889ab4e8e2901522cf7176afbc14",
+    "bytes": 586
+  },
+  {
+    "archivo": "itcj2\\core\\models\\role_permission.py",
+    "sha256": "b80eb7944f10c1f434ab5bb84356cd3560a20bfe30814af6c2e6d490583b3402",
+    "bytes": 462
+  },
+  {
+    "archivo": "itcj2\\core\\models\\student_profile.py",
+    "sha256": "6cbc9f6ea8b9fd8fd90c0d9cac1e71d2762ad85bed77768072526c02450a0878",
+    "bytes": 2272
+  },
+  {
+    "archivo": "itcj2\\core\\models\\task_models.py",
+    "sha256": "c9f0a60d94fdb9db0b3f8342f51be43d51f22893b3222a94679146eb56830ff9",
+    "bytes": 7897
+  },
+  {
+    "archivo": "itcj2\\core\\models\\theme.py",
+    "sha256": "f9a6a74e5ccd61b4403ac0446a09da8ba5b6746ef110c61f7133bbe2052961fc",
+    "bytes": 3918
+  },
+  {
+    "archivo": "itcj2\\core\\models\\user.py",
+    "sha256": "ade73394a42ce93207a7bd55dae4288256c29c152eb0be7da729e77161ad4c92",
+    "bytes": 6212
+  },
+  {
+    "archivo": "itcj2\\core\\models\\user_app_perm.py",
+    "sha256": "9c4e1e458e4e4c3c1c952e24e3473683dd6b728c172dc3df0062ddf3993588ab",
+    "bytes": 641
+  },
+  {
+    "archivo": "itcj2\\core\\models\\user_app_role.py",
+    "sha256": "efb698daa9f63df1ac7755baab99733d1e146cfd0391cfabd5077f81b599d7d1",
+    "bytes": 566
+  },
+  {
+    "archivo": "itcj2\\models\\__init__.py",
+    "sha256": "182013d05b54f99db67fbe7704a2d1aece54e33cdfaf672862f10acfe83a620c",
+    "bytes": 1997
+  },
+  {
+    "archivo": "itcj2\\models\\base.py",
+    "sha256": "f70ad9c29bbe2f64e3ed0e6299cce0c0720c3dc5aff75313acfa79878023f040",
+    "bytes": 2176
+  }
+]

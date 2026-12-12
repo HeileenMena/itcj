@@ -154,6 +154,7 @@ services:
       # Archivos estáticos de las apps
       - ../../itcj2/core/static:/www/static/core:ro
       - ../../itcj2/apps/agendatec/static:/www/static/agendatec:ro
+      - ../../itcj2/apps/tutorias/static:/www/static/tutorias:ro
       - ../../itcj2/apps/helpdesk/static:/www/static/helpdesk:ro
       - ../../itcj2/apps/vistetec/static:/www/static/vistetec:ro
       - ../../itcj2/apps/maint/static:/www/static/maint:ro

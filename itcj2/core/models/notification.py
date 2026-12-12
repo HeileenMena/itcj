@@ -3,7 +3,7 @@ from sqlalchemy.dialects.postgresql import JSONB, ENUM
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
-from itcj2.models.base import Base
+from itcj2.db_base import Base
 
 notif_type_pg_enum = ENUM(
     "APPOINTMENT_CREATED", "APPOINTMENT_CANCELED",

@@ -27,6 +27,7 @@ apps = {
     'maint':     'itcj2/apps/maint/static',
     'directory': 'itcj2/apps/directory/static',
     'titulatec': 'itcj2/apps/titulatec/static',
+    'tutorias':  'itcj2/apps/tutorias/static',
 }
 
 manifest = {}

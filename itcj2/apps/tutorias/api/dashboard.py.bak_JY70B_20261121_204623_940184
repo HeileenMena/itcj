@@ -1,0 +1,34 @@
+﻿from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from itcj2.apps.tutorias.api.dependencies import get_db
+from itcj2.apps.tutorias.auth import require_tutorias_dashboard_api
+from itcj2.apps.tutorias.schemas.dashboard import DashboardResponse
+from itcj2.apps.tutorias.services.dashboard_service import get_dashboard_data
+
+router = APIRouter(prefix="/dashboard", tags=["Tutorias - Dashboard"])
+
+
+@router.get("/resumen", response_model=DashboardResponse)
+def obtener_resumen(
+    periodo_id: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_tutorias_dashboard_api),
+) -> DashboardResponse:
+    try:
+        return get_dashboard_data(
+            db=db,
+            tutor_user_id=int(user["sub"]),
+            period_id=periodo_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail="Periodo no autorizado.",
+        ) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible consultar los datos de Tutorias.",
+        ) from exc

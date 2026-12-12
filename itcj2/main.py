@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
+from fastapi.encoders import jsonable_encoder
 
 logger = logging.getLogger("itcj2")
 
@@ -264,6 +265,27 @@ def create_app() -> FastAPI:
         },
     )
 
+        # Archivos estáticos de Tutorías para ejecución local sin Nginx.
+    if not _is_prod:
+        from pathlib import Path
+        from fastapi.staticfiles import StaticFiles
+
+        core_static = Path(__file__).parent / "core" / "static"
+
+        app.mount(
+            "/static/core",
+            StaticFiles(directory=str(core_static)),
+            name="core-static",
+        )
+
+        tutorias_static = Path(__file__).parent / "apps" / "tutorias" / "static"
+
+        app.mount(
+            "/static/tutorias",
+            StaticFiles(directory=str(tutorias_static)),
+            name="tutorias-static",
+        )
+
     # Middleware (JWT, CORS)
     from .middleware import setup_middleware
     setup_middleware(app)
@@ -364,11 +386,13 @@ def _register_error_handlers(app: FastAPI):
         ("/maint", "maint"),
         ("/help-desk", "helpdesk"),
         ("/agendatec", "agendatec"),
+        ("/tutorias", "tutorias"),
     )
     _APP_TEMPLATE = {
         "maint": "maint/errors/error.html",
         "helpdesk": "helpdesk/errors/error.html",
         "agendatec": "agendatec/errors/error.html",
+        "tutorias": "core/errors/core_error.html",
         "core": "core/errors/core_error.html",
     }
     # Home de cada app (botón "Ir al inicio" en 404/500). core → dashboard hub.
@@ -376,6 +400,7 @@ def _register_error_handlers(app: FastAPI):
         "maint": "/maint",
         "helpdesk": "/help-desk/",
         "agendatec": "/agendatec/",
+        "tutorias": "/tutorias/",
         "core": _DASHBOARD_URL,
     }
 
@@ -386,7 +411,7 @@ def _register_error_handlers(app: FastAPI):
     def _app_for(path: str) -> str:
         """Determina la app por el prefijo de la ruta (core como fallback)."""
         for prefix, app_key in _APP_BY_PREFIX:
-            if path.startswith(prefix):
+            if path == prefix or path.startswith(prefix + "/"):
                 return app_key
         return "core"
 
@@ -527,6 +552,6 @@ def _register_error_handlers(app: FastAPI):
             content={
                 "error": "validation_error",
                 "status": 422,
-                "detail": exc.errors(),
+                "detail": jsonable_encoder(exc.errors()),
             },
         )

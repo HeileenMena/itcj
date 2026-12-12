@@ -1,0 +1,115 @@
+{% extends "tutorias/base.html" %}
+
+{% block title %}Mis grupos | Tutorías ITCJ{% endblock %}
+
+{% block content %}
+
+<section class="welcome-row">
+    <div>
+        <p class="eyebrow">GESTIÓN ACADÉMICA</p>
+        <h1>Mis grupos</h1>
+        <p class="page-description">
+            Consulta tus grupos vigentes e históricos por semestre.
+        </p>
+    </div>
+</section>
+
+<section class="selected-period-card">
+    <div class="selected-period-copy">
+        <span>PERIODO ACADÉMICO</span>
+        <strong>{{ selected_period_name }}</strong>
+        <small>Grupos asignados durante este semestre</small>
+    </div>
+
+    <form method="get" action="/tutorias/grupos">
+        <label for="periodo_id">Seleccionar semestre</label>
+        <select
+            id="periodo_id"
+            name="periodo_id"
+            onchange="this.form.submit()"
+        >
+            {% for periodo in academic_periods %}
+            <option
+                value="{{ periodo.id }}"
+                {% if periodo.id|string == selected_period_id|string %}selected{% endif %}
+            >
+                {{ periodo.name }}
+            </option>
+            {% endfor %}
+        </select>
+        <noscript><button type="submit">Consultar</button></noscript>
+    </form>
+</section>
+
+<section class="metrics-grid">
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Grupos asignados</span>
+            <span class="metric-icon icon-blue">?</span>
+        </div>
+        <strong class="metric-value">{{ total_grupos }}</strong>
+        <span class="metric-footnote">Del periodo seleccionado</span>
+    </article>
+
+    <article class="metric-card">
+        <div class="metric-top">
+            <span class="metric-label">Alumnos</span>
+            <span class="metric-icon icon-purple">?</span>
+        </div>
+        <strong class="metric-value">{{ total_alumnos }}</strong>
+        <span class="metric-footnote">En tus grupos</span>
+    </article>
+</section>
+
+<section class="content-card">
+    <div class="card-heading">
+        <div>
+            <h2>Grupos del semestre</h2>
+            <p>Selecciona un grupo para consultar sus alumnos.</p>
+        </div>
+    </div>
+
+    {% if grupos %}
+    <div style="overflow-x:auto;margin-top:20px">
+        <table style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr>
+                    <th style="text-align:left;padding:12px">Grupo</th>
+                    <th style="text-align:left;padding:12px">Alumnos</th>
+                    <th style="text-align:left;padding:12px">Estado</th>
+                    <th style="text-align:left;padding:12px">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for grupo in grupos %}
+                <tr style="border-top:1px solid #e6ebf2">
+                    <td style="padding:14px">
+                        <strong>{{ grupo.group_code }}</strong>
+                        <div style="font-size:11px;color:#718096">
+                            {{ grupo.group_name }}
+                        </div>
+                    </td>
+                    <td style="padding:14px">{{ grupo.students }}</td>
+                    <td style="padding:14px">{{ grupo.status }}</td>
+                    <td style="padding:14px">
+                        <a
+                            href="/tutorias/alumnos?periodo_id={{ selected_period_id }}&amp;grupo_id={{ grupo.group_id }}"
+                            style="color:#174ea6;font-weight:700"
+                        >
+                            Ver alumnos →
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>Sin grupos disponibles</strong>
+        <p>No hay grupos asignados en este periodo.</p>
+    </div>
+    {% endif %}
+</section>
+
+{% endblock %}
