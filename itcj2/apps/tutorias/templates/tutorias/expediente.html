@@ -262,6 +262,17 @@
                 Reintentar captura pendiente
             </button>
 
+
+            <button type="button"
+                    id="cancelarHistorialManual"
+                    disabled
+                    style="margin:10px 0 0 10px;padding:12px 20px;
+                           border:1px solid #b42318;border-radius:9px;
+                           background:#ffffff;color:#b42318;
+                           cursor:not-allowed">
+                Cancelar solicitud pendiente
+            </button>
+
             <p id="mensajeCapturaHistorial"
                role="status"
                aria-live="polite"></p>
@@ -415,40 +426,34 @@ document.addEventListener("DOMContentLoaded", function () {
             "formularioHistorialManual"
         );
 
-        if (!formulario) {
-            return;
-        }
+        if (!formulario) return;
 
         const boton = document.getElementById(
             "guardarHistorialManual"
         );
-
+        const recuperar = document.getElementById(
+            "consultarRecuperacionHistorial"
+        );
+        const reintentar = document.getElementById(
+            "reintentarHistorialManual"
+        );
+        const cancelar = document.getElementById(
+            "cancelarHistorialManual"
+        );
         const mensaje = document.getElementById(
             "mensajeCapturaHistorial"
         );
-
         const csrf = document.getElementById(
             "csrfHistorialManual"
         );
 
-        const botonRecuperacion = document.getElementById(
-            "consultarRecuperacionHistorial"
-        );
-
-        const botonReintento = document.getElementById(
-            "reintentarHistorialManual"
-        );
-
         if (
-            !boton || !mensaje || !csrf
-            || !botonRecuperacion || !botonReintento
-        ) {
-            return;
-        }
+            !boton || !recuperar || !reintentar
+            || !cancelar || !mensaje || !csrf
+        ) return;
 
-        const studentId = Number(
-            formulario.dataset.studentId
-        );
+        const studentId = Number(formulario.dataset.studentId);
+        const sesion = formulario.dataset.recoverySessionId;
 
         const periodosPermitidos = new Set(
             Array.from(
@@ -456,292 +461,311 @@ document.addEventListener("DOMContentLoaded", function () {
                     '[name="periodo_id"] option[value]'
                 )
             )
-            .map(function (opcion) {
-                return Number(opcion.value);
-            })
-            .filter(function (valor) {
-                return Number.isSafeInteger(valor) && valor > 0;
-            })
+            .map(opcion => Number(opcion.value))
+            .filter(valor =>
+                Number.isSafeInteger(valor) && valor > 0
+            )
         );
 
-        let enviando = false;
-        let consultandoRecuperacion = false;
+        const API = "/api/tutorias/v2/historial";
 
-        // Se conserva la clave mientras el contenido
-        // de la solicitud sea exactamente el mismo.
-        let solicitudPendiente = null;
-        let resultadoIncierto = false;
-
-        // Solo se autoriza tras una consulta not_found.
-        // No se persiste en sessionStorage.
-        let recuperacionNoConfirmada = null;
-
-        // Metadatos de recuperacion, sin informacion academica.
-        // Estas funciones aun no estan conectadas al envio HTTP.
-        const CLAVE_RECUPERACION_HISTORIAL =
+        // Keep the original storage key to detect legacy requests.
+        const STORAGE =
             "itcj2:tutorias:historial:pendiente:v1";
 
-        const DURACION_RECUPERACION_SEGUNDOS = 3600;
+        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-        function guardarPendienteRecuperacion(clave, periodoId) {
-            const sesion = formulario.dataset.recoverySessionId;
+        const REF = /^[0-9a-f]{64}$/;
 
-            if (!/^[0-9a-f]{64}$/.test(sesion || "")) {
-                throw new Error(
-                    "Esta sesion no permite recuperar capturas. "
-                    + "Actualiza la pagina e inicia sesion nuevamente."
-                );
-            }
+        const PRUEBA =
+            /^v1\.([1-9][0-9]{0,11})\.([1-9][0-9]{0,11})\.([0-9a-f]{64})$/;
 
-            if (
-                !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-                    .test(clave || "")
-            ) {
-                throw new Error(
-                    "La clave de la solicitud no es valida."
-                );
-            }
+        let ocupado = false;
+        let original = null;
+        let consultaPrevia = null;
 
-            if (
-                !Number.isSafeInteger(periodoId)
-                || periodoId <= 0
-                || !periodosPermitidos.has(periodoId)
-            ) {
-                throw new Error(
-                    "El periodo de recuperacion no es valido."
-                );
-            }
-
-            const registro = {
-                version: 2,
-                session_id: sesion,
-                student_id: studentId,
-                periodo_id: periodoId,
-                request_key: clave,
-                created_at: Math.floor(Date.now() / 1000),
-                status: "uncertain"
-            };
-
-            // Si el navegador bloquea el almacenamiento,
-            // la excepcion debe propagarse al llamador.
-            window.sessionStorage.setItem(
-                CLAVE_RECUPERACION_HISTORIAL,
-                JSON.stringify(registro)
-            );
-
-            return registro;
+        function ahora() {
+            return Math.floor(Date.now() / 1000);
         }
 
-        function leerPendienteRecuperacion() {
-            const texto = window.sessionStorage.getItem(
-                CLAVE_RECUPERACION_HISTORIAL
-            );
-
-            if (texto === null) {
-                return {estado: "none", registro: null};
-            }
-
-            let registro;
-
-            try {
-                registro = JSON.parse(texto);
-            } catch (error) {
-                return {estado: "invalid", registro: null};
-            }
-
-            if (
-                !registro
-                || typeof registro !== "object"
-                || Array.isArray(registro)
-                || registro.version !== 2
-                || registro.status !== "uncertain"
-                || !/^[0-9a-f]{64}$/.test(
-                    registro.session_id || ""
-                )
-                || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-                    .test(registro.request_key || "")
-                || !Number.isSafeInteger(registro.student_id)
-                || registro.student_id <= 0
-                || !Number.isSafeInteger(registro.periodo_id)
-                || registro.periodo_id <= 0
-                || !Number.isSafeInteger(registro.created_at)
-                || registro.created_at <= 0
-                || Object.keys(registro).sort().join(",")
-                    !== [
-                        "created_at",
-                        "periodo_id",
-                        "request_key",
-                        "session_id",
-                        "status",
-                        "student_id",
-                        "version"
-                    ].join(",")
-            ) {
-                return {estado: "invalid", registro: null};
-            }
-
-            const sesion = formulario.dataset.recoverySessionId;
-
-            if (registro.session_id !== sesion) {
-                return {estado: "other_session", registro: null};
-            }
-
-            if (registro.student_id !== studentId) {
-                return {estado: "other_student", registro: null};
-            }
-
-            const ahora = Math.floor(Date.now() / 1000);
-
-            if (registro.created_at > ahora) {
-                return {estado: "invalid", registro: null};
-            }
-
-            if (
-                ahora - registro.created_at
-                > DURACION_RECUPERACION_SEGUNDOS
-            ) {
-                return {estado: "expired", registro: registro};
-            }
-
-            return {estado: "uncertain", registro: registro};
-        }
-
-        function eliminarPendienteRecuperacion() {
-            window.sessionStorage.removeItem(
-                CLAVE_RECUPERACION_HISTORIAL
-            );
-        }
-
-
-        function prepararSolicitudIdempotente(datos) {
-            const contenido = JSON.stringify(datos);
-
-            if (
-                resultadoIncierto
-                && solicitudPendiente
-                && solicitudPendiente.contenido !== contenido
-            ) {
-                throw new Error(
-                    "La captura anterior no pudo confirmarse. "
-                    + "Verifica primero el expediente antes "
-                    + "de modificar la materia o intentar "
-                    + "registrar otra."
-                );
-            }
-
-            if (
-                solicitudPendiente
-                && solicitudPendiente.contenido === contenido
-            ) {
-                return {
-                    ...datos,
-                    manual_request_key:
-                        solicitudPendiente.clave
-                };
-            }
-
-            if (
-                !window.crypto
-                || typeof window.crypto.randomUUID
-                    !== "function"
-            ) {
-                throw new Error(
-                    "El navegador no permite generar "
-                    + "una clave segura de captura."
-                );
-            }
-
-            const clave = window.crypto.randomUUID();
-
-            solicitudPendiente = {
-                contenido: contenido,
-                clave: clave
-            };
-
-            return {
-                ...datos,
-                manual_request_key: clave
-            };
-        }
-
-        function mostrarMensaje(texto, error) {
+        function mostrar(texto, error = false) {
             mensaje.textContent = texto;
             mensaje.style.color = error
                 ? "#b42318"
                 : "#16803c";
         }
 
-        function mensajeErrorHttpHistorial(estado) {
-            switch (estado) {
-                case 401:
-                    return "Tu sesi\u00f3n no es v\u00e1lida o ha vencido. "
-                        + "Verifica tu sesi\u00f3n y solicita apoyo "
-                        + "si no puedes recuperar la captura pendiente.";
-
-                case 403:
-                    return "No tienes autorizaci\u00f3n para realizar "
-                        + "esta operaci\u00f3n o la validaci\u00f3n de "
-                        + "seguridad ha fallado. Solicita apoyo "
-                        + "al responsable de Tutor\u00edas.";
-
-                case 409:
-                    return "Existe un conflicto con la solicitud "
-                        + "original. No registres nuevamente la "
-                        + "materia. Solicita una revisi\u00f3n "
-                        + "de la captura pendiente.";
-
-                case 422:
-                    return "El servidor rechaz\u00f3 los datos "
-                        + "de la solicitud. Conserva la captura "
-                        + "pendiente y solicita una revisi\u00f3n "
-                        + "antes de modificar los datos.";
-
-                case 503:
-                    return "El servicio no est\u00e1 disponible "
-                        + "temporalmente. Consulta el estado "
-                        + "de la captura cuando se restablezca.";
-
-                default:
-                    return "No fue posible completar la operaci\u00f3n "
-                        + "con el servidor. Conserva la solicitud "
-                        + "pendiente y verifica el expediente.";
-            }
+        function objeto(valor) {
+            return valor !== null
+                && typeof valor === "object"
+                && !Array.isArray(valor);
         }
 
-        function mensajeErrorOperacionHistorial(error) {
-            if (
-                error instanceof TypeError
-                || (error && error.name === "NetworkError")
-            ) {
-                return "No fue posible comunicarse con el servidor "
-                    + "o procesar su respuesta. Consulta el estado "
-                    + "de la captura pendiente antes de reintentar.";
+        function entero(valor) {
+            return Number.isSafeInteger(valor) && valor > 0;
+        }
+
+        function pruebaValida(valor) {
+            if (typeof valor !== "string") return false;
+
+            const partes = PRUEBA.exec(valor);
+
+            return Boolean(
+                partes
+                && Number(partes[2]) - Number(partes[1]) === 3600
+            );
+        }
+
+        function pruebaVigente(valor) {
+            if (!pruebaValida(valor)) return false;
+
+            const partes = PRUEBA.exec(valor);
+            const tiempo = ahora();
+
+            return tiempo >= Number(partes[1])
+                && tiempo < Number(partes[2]);
+        }
+
+        function sesionDisponible() {
+            return entero(studentId)
+                && REF.test(sesion || "")
+                && formulario.dataset.recoverySessionId === sesion
+                && Boolean(csrf.value);
+        }
+
+        function leerPendiente() {
+            const texto = window.sessionStorage.getItem(STORAGE);
+
+            if (texto === null) {
+                return {estado: "none", registro: null};
             }
 
-            if (error && error.name === "AbortError") {
-                return "La operaci\u00f3n fue interrumpida. "
-                    + "Consulta el estado de la captura pendiente.";
-            }
+            let r;
 
-            if (error && error.name === "SyntaxError") {
-                return "No fue posible interpretar la respuesta "
-                    + "del servidor. Conserva la solicitud "
-                    + "pendiente y verifica el expediente.";
+            try {
+                r = JSON.parse(texto);
+            } catch (_) {
+                return {estado: "invalid", registro: null};
             }
 
             if (
-                error
-                && error.name === "ErrorHistorialHttp"
-                && typeof error.message === "string"
+                !objeto(r)
+                || ![2, 3].includes(r.version)
+                || r.status !== "uncertain"
+                || typeof r.session_id !== "string"
+                || !REF.test(r.session_id)
+                || typeof r.request_key !== "string"
+                || !UUID.test(r.request_key.toLowerCase())
+                || !entero(r.student_id)
+                || !entero(r.periodo_id)
+                || !entero(r.created_at)
             ) {
-                return error.message;
+                return {estado: "invalid", registro: null};
             }
 
-            return "No fue posible completar la operaci\u00f3n "
-                + "de forma segura. Conserva cualquier solicitud "
-                + "pendiente y verifica el expediente.";
+            const campos = [
+                "version", "session_id", "student_id",
+                "periodo_id", "request_key",
+                "created_at", "status"
+            ];
+
+            if (r.version === 3) {
+                campos.push("comprobante");
+
+                if (
+                    !pruebaValida(r.comprobante)
+                    || !UUID.test(r.request_key)
+                ) {
+                    return {estado: "invalid", registro: null};
+                }
+            }
+
+            if (
+                Object.keys(r).sort().join(",")
+                !== campos.sort().join(",")
+            ) {
+                return {estado: "invalid", registro: null};
+            }
+
+            if (r.session_id !== sesion) {
+                return {estado: "other_session", registro: null};
+            }
+
+            if (r.student_id !== studentId) {
+                return {estado: "other_student", registro: null};
+            }
+
+            return {
+                estado: r.version === 3 ? "pending" : "legacy",
+                registro: r
+            };
         }
 
+        function pendienteAutorizado(p) {
+            return sesionDisponible()
+                && Boolean(p.registro)
+                && ["pending", "legacy"].includes(p.estado)
+                && periodosPermitidos.has(p.registro.periodo_id);
+        }
+
+        function mismoRegistro(r) {
+            const actual = leerPendiente();
+
+            return pendienteAutorizado(actual)
+                && JSON.stringify(actual.registro)
+                    === JSON.stringify(r);
+        }
+
+        function guardarPendiente(datos, intencion) {
+            if (leerPendiente().estado !== "none") {
+                throw new Error("Existe una solicitud pendiente.");
+            }
+
+            const registro = {
+                version: 3,
+                session_id: sesion,
+                student_id: datos.student_id,
+                periodo_id: datos.periodo_id,
+                request_key: intencion.manual_request_key,
+                comprobante: intencion.comprobante,
+                created_at: ahora(),
+                status: "uncertain"
+            };
+
+            window.sessionStorage.setItem(
+                STORAGE,
+                JSON.stringify(registro)
+            );
+
+            if (!mismoRegistro(registro)) {
+                throw new Error(
+                    "No fue posible conservar la solicitud."
+                );
+            }
+
+            return registro;
+        }
+
+        function resolverPendiente(registro, estado) {
+            if (!["confirmed", "cancelled"].includes(estado)) {
+                throw new Error("Estado final no reconocido.");
+            }
+
+            if (!mismoRegistro(registro)) {
+                throw new Error("La solicitud pendiente ha cambiado.");
+            }
+
+            window.sessionStorage.removeItem(STORAGE);
+
+            if (leerPendiente().estado !== "none") {
+                throw new Error("No fue posible limpiar la solicitud.");
+            }
+
+            original = null;
+            consultaPrevia = null;
+
+            if (estado === "confirmed") {
+                formulario.reset();
+
+                mostrar(
+                    "Materia registrada correctamente. "
+                    + "Actualiza el expediente para visualizarla."
+                );
+            } else {
+                mostrar(
+                    "Solicitud cancelada correctamente. "
+                    + "Puedes registrar una nueva materia."
+                );
+            }
+        }
+
+        function datosEstado(registro) {
+            return {
+                student_id: registro.student_id,
+                periodo_id: registro.periodo_id,
+                manual_request_key: registro.request_key,
+                comprobante: registro.comprobante
+            };
+        }
+
+        function mensajeHttp(estado) {
+            const mensajes = {
+                401: "Tu sesi\u00f3n no es v\u00e1lida o ha vencido.",
+                403: "La operaci\u00f3n no est\u00e1 autorizada.",
+                409: "Existe un conflicto con la solicitud original.",
+                422: "El servidor rechaz\u00f3 los datos enviados.",
+                503: "El servicio no est\u00e1 disponible temporalmente."
+            };
+
+            return mensajes[estado]
+                || "No fue posible completar la operaci\u00f3n.";
+        }
+
+        async function solicitar(
+            ruta, datos, esperado = 200, metodo = "POST"
+        ) {
+            if (!sesionDisponible()) {
+                throw new Error("Actualiza tu sesi\u00f3n.");
+            }
+
+            const opciones = {
+                method: metodo,
+                credentials: "same-origin",
+                cache: "no-store",
+                redirect: "error",
+                headers: {
+                    "X-Tutorias-CSRF": csrf.value,
+                    "Accept": "application/json"
+                }
+            };
+
+            if (metodo === "POST") {
+                opciones.headers["Content-Type"] =
+                    "application/json";
+
+                opciones.body = JSON.stringify(datos);
+            }
+
+            const respuesta = await fetch(ruta, opciones);
+
+            if (respuesta.status !== esperado) {
+                const error = new Error(
+                    mensajeHttp(respuesta.status)
+                );
+
+                error.name = "ErrorHistorialHttp";
+                throw error;
+            }
+
+            const contenido = await respuesta.json();
+
+            if (!objeto(contenido)) {
+                throw new Error("Respuesta no reconocida.");
+            }
+
+            return contenido;
+        }
+
+        function errorOperacion(error) {
+            if (error && error.name === "ErrorHistorialHttp") {
+                mostrar(
+                    error.message
+                    + " Si existe una solicitud pendiente, "
+                    + "consulta su estado antes de continuar.",
+                    true
+                );
+                return;
+            }
+
+            mostrar(
+                "No fue posible completar la operaci\u00f3n. "
+                + "Si existe una solicitud pendiente, "
+                + "cons\u00e9rvala y consulta su estado.",
+                true
+            );
+        }
+
+        // ORIGINAL ACADEMIC VALIDATIONS
         function valorCampo(nombre) {
             const campo = formulario.elements.namedItem(nombre);
 
@@ -892,646 +916,388 @@ document.addEventListener("DOMContentLoaded", function () {
             };
         }
 
+        function puedeReintentar(p) {
+            if (
+                !pendienteAutorizado(p)
+                || p.estado !== "pending"
+                || !original
+                || !consultaPrevia
+                || !pruebaVigente(p.registro.comprobante)
+            ) return false;
 
-
-
-        function advertirPendienteAlAbrir() {
-            let pendiente;
-
-            try {
-                pendiente = leerPendienteRecuperacion();
-            } catch (error) {
-                mostrarMensaje(
-                    "No se pudo comprobar el estado de "
-                    + "recuperacion del navegador. "
-                    + "No intentes registrar otra materia "
-                    + "hasta verificar el expediente.",
-                    true
-                );
-                return;
-            }
-
-            if (pendiente.estado === "none") {
-                return;
-            }
-
-            if (pendiente.estado === "uncertain") {
-                mostrarMensaje(
-                    "Hay una captura anterior cuyo resultado "
-                    + "no pudo confirmarse. Verifica el "
-                    + "expediente antes de intentar registrar "
-                    + "otra materia.",
-                    true
-                );
-                return;
-            }
-
-            const mensajesPendientes = {
-                other_session:
-                    "Existe una captura pendiente de otra sesi\u00f3n. "
-                    + "Solicita una revisi\u00f3n antes de registrar "
-                    + "otra materia.",
-
-                other_student:
-                    "Existe una captura pendiente de otro alumno. "
-                    + "Regresa al expediente correspondiente "
-                    + "para consultar su estado.",
-
-                expired:
-                    "El plazo de recuperaci\u00f3n ha vencido. "
-                    + "Solicita una revisi\u00f3n de la captura "
-                    + "pendiente antes de registrar otra materia.",
-
-                invalid:
-                    "El registro de recuperaci\u00f3n no es v\u00e1lido. "
-                    + "Solicita apoyo al responsable de Tutor\u00edas. "
-                    + "No elimines el registro pendiente."
-            };
-
-            mostrarMensaje(
-                mensajesPendientes[pendiente.estado]
-                    || "Existe una captura pendiente que requiere "
-                       + "una revisi\u00f3n antes de continuar.",
-                true
-            );
+            return consultaPrevia === JSON.stringify(p.registro)
+                && original.registro === consultaPrevia;
         }
 
-        function obtenerDatosReintento() {
-            if (
-                !resultadoIncierto
-                || !solicitudPendiente
-                || !recuperacionNoConfirmada
-                || !csrf.value
-                || !Number.isSafeInteger(studentId)
-                || studentId <= 0
-            ) {
-                return null;
-            }
+        function estadoBoton(elemento, disponible, principal) {
+            elemento.disabled = !disponible;
 
-            const pendiente = leerPendienteRecuperacion();
-
-            if (
-                pendiente.estado !== "uncertain"
-                || !pendiente.registro
-            ) {
-                return null;
-            }
-
-            const registro = pendiente.registro;
-
-            if (
-                JSON.stringify(registro)
-                    !== recuperacionNoConfirmada
-                || registro.request_key
-                    !== solicitudPendiente.clave
-                || registro.session_id
-                    !== formulario.dataset.recoverySessionId
-                || registro.student_id !== studentId
-                || !periodosPermitidos.has(registro.periodo_id)
-            ) {
-                return null;
-            }
-
-            const datos = JSON.parse(
-                solicitudPendiente.contenido
-            );
-
-            if (
-                !datos
-                || datos.student_id !== studentId
-                || datos.periodo_id !== registro.periodo_id
-                || !datos.datos
-                || Object.prototype.hasOwnProperty.call(
-                    datos, "manual_request_key"
-                )
-            ) {
-                return null;
-            }
-
-            return {
-                ...datos,
-                manual_request_key: solicitudPendiente.clave
-            };
-        }
-
-        function actualizarBotonReintento() {
-            let disponible = false;
-
-            try {
-                disponible = (
-                    !enviando
-                    && !consultandoRecuperacion
-                    && Boolean(obtenerDatosReintento())
-                );
-            } catch (error) {
-                disponible = false;
-            }
-
-            botonReintento.disabled = !disponible;
-            botonReintento.style.cursor = disponible
+            elemento.style.cursor = disponible
                 ? "pointer"
                 : "not-allowed";
-            botonReintento.style.background = disponible
-                ? "#2563eb"
-                : "#94a3b8";
-        }
 
-        function actualizarBotonRecuperacion() {
-            actualizarBotonReintento();
-            let pendiente;
-
-            try {
-                pendiente = leerPendienteRecuperacion();
-            } catch (error) {
-                botonRecuperacion.disabled = true;
-                botonRecuperacion.style.cursor = "not-allowed";
-                return;
+            if (principal) {
+                elemento.style.background = disponible
+                    ? "#2563eb"
+                    : "#94a3b8";
             }
-
-            const disponible = (
-                pendiente.estado === "uncertain"
-                && pendiente.registro
-                && periodosPermitidos.has(
-                    pendiente.registro.periodo_id
-                )
-                && Boolean(csrf.value)
-                && !consultandoRecuperacion
-                && !enviando
-            );
-
-            botonRecuperacion.disabled = !disponible;
-            botonRecuperacion.style.cursor = disponible
-                ? "pointer"
-                : "not-allowed";
         }
 
-
-        function actualizarBotonGuardado() {
-            let disponible = false;
+        function actualizarBotones() {
+            let guardar = false;
+            let consultar = false;
+            let repetir = false;
+            let anular = false;
 
             try {
-                const pendiente = leerPendienteRecuperacion();
+                const p = leerPendiente();
 
-                disponible = (
-                    Number.isSafeInteger(studentId)
-                    && studentId > 0
+                guardar = !ocupado
+                    && sesionDisponible()
                     && periodosPermitidos.size > 0
-                    && Boolean(csrf.value)
-                    && /^[0-9a-f]{64}$/.test(
-                        formulario.dataset.recoverySessionId || ""
-                    )
-                    && pendiente.estado === "none"
-                    && !enviando
-                    && !consultandoRecuperacion
-                    && !resultadoIncierto
-                );
-            } catch (error) {
-                disponible = false;
+                    && p.estado === "none";
+
+                consultar = !ocupado && pendienteAutorizado(p);
+
+                repetir = !ocupado && puedeReintentar(p);
+
+                anular = consultar && p.estado === "pending";
+
+            } catch (_) {
+                guardar = false;
+                consultar = false;
+                repetir = false;
+                anular = false;
             }
 
-            boton.disabled = !disponible;
-            boton.style.cursor = disponible
-                ? "pointer"
-                : "not-allowed";
-            boton.style.background = disponible
-                ? "#2563eb"
-                : "#94a3b8";
+            estadoBoton(boton, guardar, true);
+            estadoBoton(recuperar, consultar, false);
+            estadoBoton(reintentar, repetir, true);
+            estadoBoton(cancelar, anular, false);
         }
 
-        async function consultarRecuperacionManual() {
-            if (consultandoRecuperacion || enviando) {
-                return;
-            }
-
-            recuperacionNoConfirmada = null;
-            actualizarBotonReintento();
-
-            let pendiente;
-
-            try {
-                pendiente = leerPendienteRecuperacion();
-            } catch (error) {
-                mostrarMensaje(
-                    "No fue posible leer la solicitud pendiente. "
-                    + "Conserva el registro y revisa el expediente.",
-                    true
-                );
-                actualizarBotonRecuperacion();
-                return;
-            }
+        async function registrar(esReintento = false) {
+            if (ocupado) return;
 
             if (
-                pendiente.estado !== "uncertain"
-                || !pendiente.registro
-                || !periodosPermitidos.has(
-                    pendiente.registro.periodo_id
-                )
-                || !csrf.value
-            ) {
-                mostrarMensaje(
-                    "No hay una solicitud valida para consultar "
-                    + "en esta sesion y periodo autorizado.",
-                    true
-                );
-                actualizarBotonRecuperacion();
-                return;
-            }
-
-            const registro = pendiente.registro;
-
-            consultandoRecuperacion = true;
-            actualizarBotonRecuperacion();
-
-            mostrarMensaje(
-                "Consultando el estado de la captura pendiente...",
-                false
-            );
-
-            try {
-                const parametros = new URLSearchParams({
-                    student_id: String(registro.student_id),
-                    periodo_id: String(registro.periodo_id),
-                    manual_request_key: registro.request_key
-                });
-
-                const respuesta = await fetch(
-                    "/api/tutorias/v2/historial/recuperacion?"
-                    + parametros.toString(),
-                    {
-                        method: "GET",
-                        credentials: "same-origin",
-                        cache: "no-store",
-                        headers: {
-                            "X-Tutorias-CSRF": csrf.value
-                        }
-                    }
-                );
-
-                if (!respuesta.ok) {
-                    const errorHttp = new Error(
-                        mensajeErrorHttpHistorial(respuesta.status)
-                    );
-                    errorHttp.name = "ErrorHistorialHttp";
-                    throw errorHttp;
-                }
-
-                const contenido = await respuesta.json();
-
-                if (
-                    !contenido
-                    || typeof contenido !== "object"
-                    || Array.isArray(contenido)
-                    || !["confirmed", "not_found"].includes(
-                        contenido.status
-                    )
-                ) {
-                    throw new Error(
-                        "El servidor devolvio una respuesta "
-                        + "inesperada. La solicitud se conserva."
-                    );
-                }
-
-                if (contenido.status === "not_found") {
-                    recuperacionNoConfirmada = JSON.stringify(
-                        registro
-                    );
-
-                    let reintentoDisponible = false;
-
-                    try {
-                        reintentoDisponible = Boolean(
-                            obtenerDatosReintento()
-                        );
-                    } catch (error) {
-                        reintentoDisponible = false;
-                    }
-
-                    if (!reintentoDisponible) {
-                        recuperacionNoConfirmada = null;
-                    }
-
-                    mostrarMensaje(
-                        reintentoDisponible
-                            ? "El servidor no confirmo la captura. "
-                              + "Puedes reintentar la solicitud "
-                              + "original sin cambiar sus datos."
-                            : "El servidor no confirm\u00f3 esta captura. "
-                              + "No es posible reintentar de forma segura. "
-                              + "Conserva la solicitud pendiente y "
-                              + "solicita una revisi\u00f3n del expediente.",
-                        true
-                    );
-
-                    return;
-                }
-
-                // Comprobar nuevamente la identidad de la
-                // solicitud antes de limpiar sessionStorage.
-                confirmarYLimpiarRecuperacion(
-                    registro.request_key,
-                    registro.periodo_id
-                );
-
-                formulario.reset();
-                solicitudPendiente = null;
-                resultadoIncierto = false;
-
-                mostrarMensaje(
-                    "El servidor confirmo la captura anterior. "
-                    + "Actualiza el expediente para visualizarla.",
-                    false
-                );
-
-            } catch (error) {
-                mostrarMensaje(
-                    mensajeErrorOperacionHistorial(error),
-                    true
-                );
-
-            } finally {
-                consultandoRecuperacion = false;
-                actualizarBotonRecuperacion();
-                actualizarBotonGuardado();
-            }
-        }
-
-        function confirmarYLimpiarRecuperacion(claveConfirmada, periodoConfirmado) {
-            // Solo limpiar la solicitud que realmente
-            // corresponde a la confirmacion recibida.
-            const pendiente = leerPendienteRecuperacion();
-
-            if (
-                pendiente.estado !== "uncertain"
-                || !pendiente.registro
-                || pendiente.registro.request_key
-                    !== claveConfirmada
-                || pendiente.registro.periodo_id
-                    !== periodoConfirmado
-            ) {
-                throw new Error(
-                    "La confirmacion no coincide con "
-                    + "la solicitud pendiente. "
-                    + "Se conserva el registro para revision."
-                );
-            }
-
-            // No borrar si la sesion o el alumno
-            // dejaron de coincidir.
-            if (
-                pendiente.registro.session_id
-                    !== formulario.dataset.recoverySessionId
-                || pendiente.registro.student_id
-                    !== studentId
-            ) {
-                throw new Error(
-                    "La sesion o el alumno no coinciden. "
-                    + "Se conserva el registro pendiente."
-                );
-            }
-
-            eliminarPendienteRecuperacion();
-        }
-
-        function asegurarRecuperacionAntesDeEnviar(
-            datos, esReintento
-        ) {
-            if (esReintento === true) {
-                const original = obtenerDatosReintento();
-
-                if (
-                    !original
-                    || JSON.stringify(original)
-                        !== JSON.stringify(datos)
-                ) {
-                    throw new Error(
-                        "El reintento ya no es valido. "
-                        + "Consulta nuevamente la captura pendiente."
-                    );
-                }
-
-                // Consumir la autorizacion antes del POST.
-                // No generar otro UUID ni sobrescribir el registro.
-                recuperacionNoConfirmada = null;
-                actualizarBotonReintento();
-                return;
-            }
-
-            // Una solicitud anterior no debe sobrescribirse.
-            const existente = leerPendienteRecuperacion();
-
-            if (existente.estado !== "none") {
-                throw new Error(
-                    "Existe una captura anterior pendiente "
-                    + "de verificacion o un registro de "
-                    + "recuperacion que requiere revision. "
-                    + "No se enviara otra materia."
-                );
-            }
-
-            // Guardar ANTES de iniciar cualquier HTTP.
-            guardarPendienteRecuperacion(
-                datos.manual_request_key,
-                datos.periodo_id
-            );
-
-            // Confirmar que el navegador realmente guardo
-            // la misma clave de la solicitud.
-            const comprobacion = leerPendienteRecuperacion();
-
-            if (
-                comprobacion.estado !== "uncertain"
-                || !comprobacion.registro
-                || comprobacion.registro.request_key
-                    !== datos.manual_request_key
-                || comprobacion.registro.periodo_id
-                    !== datos.periodo_id
-            ) {
-                throw new Error(
-                    "No se pudo verificar la proteccion "
-                    + "de recuperacion. No se enviara "
-                    + "la materia."
-                );
-            }
-        }
-
-        async function enviarCaptura(esReintento = false) {
-            const reintento = esReintento === true;
-
-            if (enviando || consultandoRecuperacion) {
-                return;
-            }
-
-            if (
-                reintento
-                    ? botonReintento.disabled
+                esReintento
+                    ? reintentar.disabled
                     : boton.disabled
-            ) {
-                return;
-            }
+            ) return;
 
             let datos;
 
             try {
-                if (reintento) {
-                    datos = obtenerDatosReintento();
-
-                    if (!datos) {
-                        throw new Error(
-                            "No se conserva una solicitud original "
-                            + "valida para reintentar."
-                        );
-                    }
-
-                    // No enviar datos editados ni sorprender al usuario.
-                    // Los campos visibles deben coincidir con el original.
-                    if (
-                        JSON.stringify(prepararDatos())
-                            !== solicitudPendiente.contenido
-                    ) {
-                        throw new Error(
-                            "Los datos visibles fueron modificados. "
-                            + "Restablece los datos originales "
-                            + "antes de reintentar."
-                        );
-                    }
-                } else {
-                    datos = prepararSolicitudIdempotente(
-                        prepararDatos()
-                    );
-                }
+                datos = prepararDatos();
             } catch (error) {
-                mostrarMensaje(error.message, true);
+                mostrar(error.message, true);
                 return;
             }
 
-            if (!csrf.value) {
-                mostrarMensaje(
-                    "Falta el token de seguridad. "
-                    + "Actualiza la pagina.",
-                    true
-                );
-                return;
-            }
-
-            enviando = true;
-            actualizarBotonGuardado();
-            actualizarBotonRecuperacion();
-
-            mostrarMensaje(
-                reintento
-                    ? "Reintentando captura pendiente..."
-                    : "Guardando materia...",
-                false
-            );
+            ocupado = true;
+            actualizarBotones();
 
             try {
-                asegurarRecuperacionAntesDeEnviar(
-                    datos, reintento
-                );
+                let registro;
+                let cuerpo;
 
-                // Hasta confirmar HTTP 201, el resultado
-                // del intento se considera incierto.
-                resultadoIncierto = true;
+                if (esReintento) {
+                    const p = leerPendiente();
 
-                const respuesta = await fetch(
-                    "/api/tutorias/v2/historial",
-                    {
-                        method: "POST",
-                        credentials: "same-origin",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "X-Tutorias-CSRF": csrf.value
-                        },
-                        body: JSON.stringify(datos)
+                    if (
+                        !puedeReintentar(p)
+                        || JSON.stringify(datos) !== original.datos
+                    ) {
+                        mostrar(
+                            "Restablece los datos originales y "
+                            + "consulta nuevamente la solicitud.",
+                            true
+                        );
+
+                        return;
                     }
-                );
 
-                const contenido = await respuesta.json()
-                    .catch(function () {
-                        return {};
-                    });
+                    registro = p.registro;
+                    cuerpo = JSON.parse(original.cuerpo);
 
-                if (!respuesta.ok) {
-                    const errorHttp = new Error(
-                        mensajeErrorHttpHistorial(respuesta.status)
+                } else {
+                    if (leerPendiente().estado !== "none") {
+                        throw new Error("Existe una captura pendiente.");
+                    }
+
+                    mostrar("Preparando captura...");
+
+                    const intencion = await solicitar(
+                        API + "/intencion",
+                        {
+                            student_id: datos.student_id,
+                            periodo_id: datos.periodo_id
+                        }
                     );
-                    errorHttp.name = "ErrorHistorialHttp";
-                    throw errorHttp;
+
+                    if (
+                        typeof intencion.manual_request_key
+                            !== "string"
+                        || !UUID.test(intencion.manual_request_key)
+                        || !pruebaVigente(intencion.comprobante)
+                    ) {
+                        throw new Error(
+                            "Comprobante de captura no reconocido."
+                        );
+                    }
+
+                    // Detect edits made while requesting intention.
+                    if (
+                        JSON.stringify(prepararDatos())
+                        !== JSON.stringify(datos)
+                    ) {
+                        mostrar(
+                            "Los datos cambiaron. "
+                            + "Revisa el formulario antes de guardar.",
+                            true
+                        );
+                        return;
+                    }
+
+                    cuerpo = {
+                        ...datos,
+                        manual_request_key:
+                            intencion.manual_request_key,
+                        comprobante: intencion.comprobante
+                    };
+
+                    // Persist only recovery metadata before capture.
+                    registro = guardarPendiente(datos, intencion);
+
+                    original = {
+                        datos: JSON.stringify(datos),
+                        cuerpo: JSON.stringify(cuerpo),
+                        registro: JSON.stringify(registro)
+                    };
                 }
 
                 if (
-                    respuesta.status !== 201
-                    || contenido.source !== "manual"
-                    || contenido.student_id !== datos.student_id
-                    || contenido.periodo_id !== datos.periodo_id
+                    !mismoRegistro(registro)
+                    || !pruebaVigente(registro.comprobante)
                 ) {
-                    throw new Error(
-                        "La respuesta del servidor no pudo "
-                        + "confirmarse. Verifica el expediente "
-                        + "antes de intentar guardar otra vez."
+                    throw new Error("Solicitud no disponible.");
+                }
+
+                consultaPrevia = null;
+
+                mostrar("Guardando materia...");
+
+                const respuesta = await solicitar(
+                    API, cuerpo, 201
+                );
+
+                if (
+                    !entero(respuesta.id)
+                    || respuesta.source !== "manual"
+                    || respuesta.student_id !== registro.student_id
+                    || respuesta.periodo_id !== registro.periodo_id
+                ) {
+                    throw new Error("Captura no confirmada.");
+                }
+
+                resolverPendiente(registro, "confirmed");
+
+            } catch (error) {
+                errorOperacion(error);
+
+            } finally {
+                consultaPrevia = null;
+                ocupado = false;
+                actualizarBotones();
+            }
+        }
+
+        async function consultar() {
+            if (ocupado || recuperar.disabled) return;
+
+            ocupado = true;
+            consultaPrevia = null;
+            actualizarBotones();
+
+            try {
+                const p = leerPendiente();
+
+                if (!pendienteAutorizado(p)) {
+                    throw new Error("Solicitud no disponible.");
+                }
+
+                const r = p.registro;
+                let respuesta;
+
+                mostrar("Consultando captura pendiente...");
+
+                if (p.estado === "legacy") {
+                    // Legacy requests have no signed intention.
+                    // They may be confirmed, but never retried
+                    // or cancelled through the new protocol.
+                    const parametros = new URLSearchParams({
+                        student_id: String(r.student_id),
+                        periodo_id: String(r.periodo_id),
+                        manual_request_key: r.request_key
+                    });
+
+                    respuesta = await solicitar(
+                        API + "/recuperacion?" + parametros.toString(),
+                        null,
+                        200,
+                        "GET"
+                    );
+
+                } else {
+                    respuesta = await solicitar(
+                        API + "/recuperacion",
+                        datosEstado(r)
                     );
                 }
 
-                // La respuesta HTTP 201 ya fue validada.
-                // Solo limpiar el registro de esta solicitud.
-                confirmarYLimpiarRecuperacion(
-                    datos.manual_request_key,
-                    datos.periodo_id
-                );
+                if (!mismoRegistro(r)) {
+                    throw new Error("Solicitud modificada.");
+                }
 
-                mostrarMensaje(
-                    "Materia registrada correctamente. "
-                    + "Actualiza el expediente para verla.",
-                    false
-                );
+                if (
+                    respuesta.status === "confirmed"
+                    || (
+                        p.estado === "pending"
+                        && respuesta.status === "cancelled"
+                    )
+                ) {
+                    resolverPendiente(r, respuesta.status);
 
-                formulario.reset();
-                solicitudPendiente = null;
-                resultadoIncierto = false;
+                } else if (respuesta.status === "not_found") {
+                    if (p.estado === "pending") {
+                        consultaPrevia = JSON.stringify(r);
+
+                        mostrar(
+                            puedeReintentar(p)
+                                ? "Captura no confirmada. Puedes "
+                                  + "reintentar los datos originales "
+                                  + "o cancelar la solicitud."
+                                : "Captura no confirmada. Puedes "
+                                  + "cancelar la solicitud pendiente.",
+                            true
+                        );
+
+                    } else {
+                        mostrar(
+                            "La solicitud antigua no pudo confirmarse. "
+                            + "Solicita una revisi\u00f3n a Tutor\u00edas.",
+                            true
+                        );
+                    }
+
+                } else {
+                    throw new Error("Estado no reconocido.");
+                }
 
             } catch (error) {
-                mostrarMensaje(
-                    mensajeErrorOperacionHistorial(error),
-                    true
-                );
+                consultaPrevia = null;
+                errorOperacion(error);
 
             } finally {
-                recuperacionNoConfirmada = null;
-                enviando = false;
-                actualizarBotonGuardado();
-                actualizarBotonRecuperacion();
+                ocupado = false;
+                actualizarBotones();
+            }
+        }
+
+        async function cancelarPendiente() {
+            if (ocupado || cancelar.disabled) return;
+
+            if (!window.confirm(
+                "\u00bfCancelar la solicitud pendiente? "
+                + "Si la materia ya fue registrada, "
+                + "no se eliminar\u00e1 del historial."
+            )) return;
+
+            ocupado = true;
+            consultaPrevia = null;
+            actualizarBotones();
+
+            try {
+                const p = leerPendiente();
+
+                if (
+                    !pendienteAutorizado(p)
+                    || p.estado !== "pending"
+                ) {
+                    throw new Error("Solicitud no cancelable.");
+                }
+
+                mostrar("Cancelando solicitud pendiente...");
+
+                const respuesta = await solicitar(
+                    API + "/cancelacion",
+                    datosEstado(p.registro)
+                );
+
+                resolverPendiente(
+                    p.registro,
+                    respuesta.status
+                );
+
+            } catch (error) {
+                errorOperacion(error);
+
+            } finally {
+                ocupado = false;
+                actualizarBotones();
             }
         }
 
         boton.addEventListener(
-            "click",
-            function () {
-                enviarCaptura(false);
-            }
+            "click", () => registrar(false)
         );
 
-        botonReintento.addEventListener(
-            "click",
-            function () {
-                enviarCaptura(true);
-            }
+        reintentar.addEventListener(
+            "click", () => registrar(true)
         );
 
-        botonRecuperacion.addEventListener(
-            "click",
-            consultarRecuperacionManual
-        );
+        recuperar.addEventListener("click", consultar);
+
+        cancelar.addEventListener("click", cancelarPendiente);
 
         formulario.addEventListener(
             "submit",
-            function (evento) {
-                evento.preventDefault();
-            }
+            evento => evento.preventDefault()
         );
 
-        advertirPendienteAlAbrir();
-        actualizarBotonGuardado();
-        actualizarBotonRecuperacion();
+        try {
+            const p = leerPendiente();
+
+            if (p.estado !== "none") {
+                const avisos = {
+                    pending:
+                        "Existe una captura pendiente. Consulta "
+                        + "su estado o cancela la solicitud.",
+                    legacy:
+                        "Existe una captura anterior. Consulta "
+                        + "su estado antes de continuar.",
+                    other_session:
+                        "Existe una captura de otra sesi\u00f3n. "
+                        + "Solicita una revisi\u00f3n.",
+                    other_student:
+                        "Existe una captura de otro alumno. "
+                        + "Regresa al expediente correspondiente.",
+                    invalid:
+                        "Existe un registro pendiente no reconocido. "
+                        + "Solicita apoyo a Tutor\u00edas."
+                };
+
+                mostrar(avisos[p.estado], true);
+            }
+
+        } catch (_) {
+            mostrar(
+                "No se pudo acceder al almacenamiento de recuperaci\u00f3n.",
+                true
+            );
+        }
+
+        actualizarBotones();
     }
 
     prepararCapturaHistorial();

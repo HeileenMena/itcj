@@ -101,6 +101,27 @@ def adquirir_bloqueo_historial_manual(
             "El bloqueo requiere aislamiento READ COMMITTED."
         )
 
+    # Limite transaccional de espera por bloqueos.
+    # Nunca aumentar un limite existente mas restrictivo.
+    timeout_actual = conexion.exec_driver_sql(
+        "SELECT setting::bigint "
+        "FROM pg_settings "
+        "WHERE name = 'lock_timeout'"
+    ).scalar_one()
+
+    if (
+        type(timeout_actual) is not int
+        or timeout_actual < 0
+    ):
+        raise RuntimeError(
+            "Configuracion de bloqueo no disponible."
+        )
+
+    if timeout_actual == 0 or timeout_actual > 2000:
+        conexion.exec_driver_sql(
+            "SET LOCAL lock_timeout = '2000ms'"
+        )
+
     sentencia = text(
         "SELECT pg_advisory_xact_lock(:clave)"
     ).bindparams(

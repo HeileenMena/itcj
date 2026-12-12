@@ -168,6 +168,16 @@ def verificar_csrf_historial(
             detail="Token CSRF invalido.",
         )
 
+    if (
+        len(firma) != 64
+        or not firma.isascii()
+        or any(c not in "0123456789abcdef" for c in firma)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Token CSRF invalido.",
+        )
+
     ahora = int(time.time())
 
     if (
@@ -179,10 +189,19 @@ def verificar_csrf_historial(
             detail="Token CSRF vencido o invalido.",
         )
 
-    firma_esperada = _firma(
-        jwt_sesion,
-        vencimiento,
-    )
+    if (
+        not isinstance(firma, str)
+        or len(firma) != 64
+        or any(c not in "0123456789abcdef" for c in firma)
+    ):
+        raise HTTPException(status_code=403, detail="CSRF invalido.")
+    try:
+        firma_esperada = _firma(
+            jwt_sesion,
+            vencimiento,
+        )
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=403, detail="CSRF invalido.")
 
     if not hmac.compare_digest(
         firma,

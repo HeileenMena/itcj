@@ -1,4 +1,8 @@
 """Cancelacion persistente de solicitudes de captura manual."""
+
+from fastapi import Request
+from itcj2.apps.tutorias.services.historial_sesion_service import verificar_vinculacion_sesion_historial
+
 import hmac
 import re
 from typing import Literal
@@ -28,13 +32,16 @@ def _coincide_identidad(registro, *, user_id: int, student_id: int, periodo_id: 
     referencia = registro.manual_session_ref
     return registro.created_by_id == user_id and registro.student_id == student_id and (registro.period_id == periodo_id) and isinstance(referencia, str) and (re.fullmatch('[0-9a-f]{64}', referencia) is not None) and hmac.compare_digest(referencia, manual_session_ref)
 
-def cancelar_historial_manual(db: Session, *, user_id: int, student_id: int, periodo_id: int, manual_request_key: str, manual_session_ref: str, comprobante: str, secreto_intencion: bytes, ahora: int) -> Literal['confirmed', 'cancelled']:
+def cancelar_historial_manual(db: Session, *, user_id: int, student_id: int, periodo_id: int, manual_request_key: str, manual_session_ref: str, comprobante: str, secreto_intencion: bytes, ahora: int, request: Request) -> Literal['confirmed', 'cancelled']:
     """Prepara una cancelacion bajo bloqueo transaccional.
 
     La referencia de sesion debe derivarse en el servidor.
     El llamador debe confirmar la transaccion antes de responder.
     No elimina ni modifica registros de historial existentes.
     """
+    if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+        raise PermissionError('Identidad de sesion incompatible.')
+
     estado_intencion = clasificar_intencion_historial(secreto=secreto_intencion, manual_request_key=manual_request_key, comprobante=comprobante, user_id=user_id, student_id=student_id, periodo_id=periodo_id, manual_session_ref=manual_session_ref, ahora=ahora)
     if estado_intencion not in ('valid', 'expired'):
         raise PermissionError('Intencion de cancelacion no autorizada.')
@@ -47,6 +54,15 @@ def cancelar_historial_manual(db: Session, *, user_id: int, student_id: int, per
         if db.new or db.dirty or db.deleted:
             raise RuntimeError('La autorizacion dejo cambios pendientes.')
         adquirir_bloqueo_historial_manual(db, manual_request_key=clave)
+        if db.new or db.dirty or db.deleted:
+            raise RuntimeError('La autorizacion dejo cambios pendientes.')
+        if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref, proteger_transaccion=True) != user_id:
+            raise PermissionError('Identidad de sesion incompatible.')
+
+        # Revalidar permisos despues de adquirir el bloqueo.
+        autorizar_captura_historial(db, user_id=user_id, student_id=student_id, periodo_id=periodo_id, permiso='tutorias.history.create')
+        if db.new or db.dirty or db.deleted:
+            raise RuntimeError('La autorizacion dejo cambios pendientes.')
         historial = db.execute(select(HistorialAcademico).where(HistorialAcademico.manual_request_key == clave).execution_options(populate_existing=True)).scalar_one_or_none()
         cancelacion = db.execute(select(HistorialCancelacion).where(HistorialCancelacion.manual_request_key == clave).execution_options(populate_existing=True)).scalar_one_or_none()
         if db.new or db.dirty or db.deleted:
@@ -57,14 +73,20 @@ def cancelar_historial_manual(db: Session, *, user_id: int, student_id: int, per
     if historial is not None:
         if historial.source != 'manual' or not _coincide_identidad(historial, **identidad):
             raise ConflictoCancelacionHistorialError('La solicitud no puede cancelarse.')
+        if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+            raise PermissionError('Identidad de sesion incompatible.')
         return 'confirmed'
     if cancelacion is not None:
         if not _coincide_identidad(cancelacion, **identidad):
             raise ConflictoCancelacionHistorialError('La solicitud no puede cancelarse.')
+        if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+            raise PermissionError('Identidad de sesion incompatible.')
         return 'cancelled'
     cancelacion = HistorialCancelacion(manual_request_key=clave, student_id=student_id, period_id=periodo_id, created_by_id=user_id, manual_session_ref=manual_session_ref)
     if db.new or db.dirty or db.deleted:
         raise RuntimeError('Cambios pendientes antes de cancelar.')
+    if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+        raise PermissionError('Identidad de sesion incompatible.')
     db.add(cancelacion)
     db.flush()
     return 'cancelled'

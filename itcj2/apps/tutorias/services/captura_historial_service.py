@@ -1,9 +1,33 @@
+
+from fastapi import Request
+from itcj2.apps.tutorias.services.historial_sesion_service import verificar_vinculacion_sesion_historial
+
 from datetime import datetime
 import re
 
 """Servicio de escritura manual del historial academico."""
 
+import time
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from itcj2.apps.tutorias.models.historial_cancelacion import (
+    HistorialCancelacion,
+)
+from itcj2.apps.tutorias.services.historial_bloqueo_service import (
+    adquirir_bloqueo_historial_manual,
+)
+from itcj2.apps.tutorias.services.historial_intencion_service import (
+    clasificar_intencion_historial,
+)
+from itcj2.apps.tutorias.services.historial_idempotencia_consulta_service import (
+    consultar_historial_por_clave,
+    ConflictoIdempotenciaError,
+)
+from itcj2.apps.tutorias.services.historial_cancelacion_service import (
+    InconsistenciaCancelacionHistorialError,
+)
 
 from itcj2.apps.tutorias.models.historial_academico import (
     HistorialAcademico,
@@ -16,6 +40,12 @@ from itcj2.apps.tutorias.services.captura_access_service import (
 )
 
 
+class SolicitudHistorialCanceladaError(
+    ConflictoIdempotenciaError
+):
+    """Una solicitud cancelada no puede crear un historial."""
+
+
 def crear_historial_manual(
     db: Session,
     *,
@@ -26,11 +56,17 @@ def crear_historial_manual(
     manual_request_key: str,
     manual_request_hash: str,
     manual_session_ref: str,
+    comprobante: str,
+    secreto_intencion: bytes,
+    request: Request,
 ) -> HistorialAcademico:
     """Prepara y agrega un historial manual autorizado.
 
     No ejecuta commit. La transaccion pertenece al llamador.
     """
+
+    if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+        raise PermissionError('Identidad de sesion incompatible.')
 
     if not isinstance(datos, HistorialCaptura):
         raise TypeError(
@@ -67,13 +103,114 @@ def crear_historial_manual(
             'Referencia de sesion invalida o ausente.'
         )
 
-    autorizar_captura_historial(
-        db=db,
-        user_id=user_id,
-        student_id=student_id,
-        periodo_id=periodo_id,
-        permiso="tutorias.history.create",
-    )
+    identidad = {
+        "user_id": user_id,
+        "student_id": student_id,
+        "periodo_id": periodo_id,
+        "manual_session_ref": manual_session_ref,
+    }
+
+    def verificar_intencion():
+        estado = clasificar_intencion_historial(
+            secreto=secreto_intencion,
+            manual_request_key=manual_request_key,
+            comprobante=comprobante,
+            ahora=int(time.time()),
+            **identidad,
+        )
+
+        if estado != "valid":
+            raise PermissionError(
+                "Intencion de captura no autorizada o vencida."
+            )
+
+    def verificar_sesion_limpia():
+        if db.new or db.dirty or db.deleted:
+            raise RuntimeError(
+                "La sesion contiene cambios pendientes."
+            )
+
+    def autorizar():
+        autorizar_captura_historial(
+            db=db,
+            user_id=user_id,
+            student_id=student_id,
+            periodo_id=periodo_id,
+            permiso="tutorias.history.create",
+        )
+
+    verificar_intencion()
+    verificar_sesion_limpia()
+
+    with db.no_autoflush:
+        autorizar()
+        verificar_sesion_limpia()
+
+        adquirir_bloqueo_historial_manual(
+            db,
+            manual_request_key=manual_request_key,
+        )
+
+        if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref, proteger_transaccion=True) != user_id:
+            raise PermissionError('Identidad de sesion incompatible.')
+
+        # La espera del bloqueo puede consumir la vigencia.
+        verificar_intencion()
+        autorizar()
+        verificar_sesion_limpia()
+
+        historial = db.execute(
+            select(HistorialAcademico)
+            .where(
+                HistorialAcademico.manual_request_key
+                == manual_request_key
+            )
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+
+        cancelacion = db.execute(
+            select(HistorialCancelacion)
+            .where(
+                HistorialCancelacion.manual_request_key
+                == manual_request_key
+            )
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+
+        verificar_sesion_limpia()
+
+        if historial is not None and cancelacion is not None:
+            raise InconsistenciaCancelacionHistorialError(
+                "Estados persistentes incompatibles."
+            )
+
+        if cancelacion is not None:
+            raise SolicitudHistorialCanceladaError(
+                "La solicitud no puede registrarse."
+            )
+
+        if historial is not None:
+            existente = consultar_historial_por_clave(
+                db=db,
+                manual_request_key=manual_request_key,
+                manual_request_hash=manual_request_hash,
+                **identidad,
+            )
+
+            verificar_sesion_limpia()
+            verificar_intencion()
+
+            if existente is None:
+                raise InconsistenciaCancelacionHistorialError(
+                    "Estado persistente inesperado."
+                )
+
+            if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+                raise PermissionError('Identidad de sesion incompatible.')
+            return existente
+
+    verificar_sesion_limpia()
+    verificar_intencion()
 
     valores = datos.model_dump()
 
@@ -95,6 +232,11 @@ def crear_historial_manual(
         updated_by_id=user_id,
     )
 
+    verificar_sesion_limpia()
+    verificar_intencion()
+
+    if verificar_vinculacion_sesion_historial(request, db, user_id=user_id, manual_session_ref=manual_session_ref) != user_id:
+        raise PermissionError('Identidad de sesion incompatible.')
     db.add(registro)
 
     return registro
